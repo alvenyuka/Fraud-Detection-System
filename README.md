@@ -1,8 +1,7 @@
 # Mobile-Money Fraud Detection
 
-A model that flags a mobile-money transfer as fraud right after it posts, so a fraud team can act on it —
-seizing a `TRANSFER`'s funds before cash-out, or flagging a `CASH_OUT` for recovery once the cash is already
-gone (see "What this project does"). Built and tested on 6.36 million simulated transactions.
+A model that flags fraudulent mobile-money transfers right after they post, so a fraud team can freeze or recover
+the money, built and tested on 6.36 million simulated transactions.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/)
@@ -12,65 +11,52 @@ gone (see "What this project does"). Built and tested on 6.36 million simulated 
 
 ## What this project does
 
-In mobile money, a fraud flag freezes funds immediately after a transfer posts. A false alarm locks a
-legitimate person out of their own money. A missed fraud is a direct loss. So the question is: how much fraud
-value can a model catch the moment it posts, how many legitimate transfers does it freeze to do that, and does
-it keep working as time passes?
+In mobile money, a fraud flag freezes funds right after a transfer posts. A false alarm locks a legitimate person
+out of their own money; a missed fraud is a direct loss. This project is the check a fraud team would run on every
+transfer, and below are the four questions they would ask of it.
 
-**Timing matters here: this is a post-posting check, not a pre-authorization gate.** The model's single largest
-feature, `orig_balance_discrepancy` (51.8% of attribution — see step 10 below), plus `dest_balance_discrepancy`
-(3.9%) — 55.7% combined — are built from the sender's and recipient's balances *after* the transfer has already
-posted, because PaySim only records those once the ledger updates. (`orig_drain_ratio`, 25.1%, actually needs
-only pre-transfer figures — the amount against the sender's starting balance — but it is trained and shipped as
-part of this one model, not run on its own as a separate pre-authorization check.) So the model as shipped can
-only run once a transfer has posted, not before it is authorised: it cannot block a transfer, only act on one
-that already happened.
-
-**"Acting on it" means something different depending on the transaction type, and for `TRANSFER` that's an
-assumption, not something this data shows.** A fraudulent `TRANSFER` is the case for seizing the funds before
-the recipient cashes out — but every fraud `TRANSFER` row in the holdout shows the destination balance at 0
-both before and after, and no fraud `TRANSFER` and fraud `CASH_OUT` in the holdout share an account
-(`src/business_impact.py`'s `dest_balance_always_zero` and `linked_transfer_cashout_accounts`), so there is no
-linked transfer-then-cash-out case in the holdout to point to.
-"Freeze before cash-out" is the operational use the flag is built for, not a result demonstrated here. A
-fraudulent `CASH_OUT` is more clear-cut (the scored row *is* the withdrawal): the cash has already left by the
-time the model could score it, so the useful action is flagging it for recovery or investigation, not
-preventing something that already happened. The two types split the test-window fraud almost exactly evenly —
-1,377 `TRANSFER` and 1,377 `CASH_OUT` frauds, 50.6% / 49.4% of the value (`src/business_impact.py`'s
-`fraud_by_type`, in `dashboard/data/business_impact.json`) — but the business-impact table below does not
-split by type, so read "frozen" there as "flagged, funds assumed reachable" for the `TRANSFER` half and
-"flagged for recovery" for the `CASH_OUT` half.
+**When the check runs.** The model scores a transfer after it posts, not before it is authorised. Its two balance
+features, `orig_balance_discrepancy` (51.8% of the model's attribution, step 10) and `dest_balance_discrepancy`
+(3.9%), together 55.7%, use the balances after the ledger updates. (`orig_drain_ratio`, 25.1%, needs only
+pre-transfer figures, but it ships inside the same model.) So the model cannot block a transfer, only act on one.
+What acting means depends on the type. For a `CASH_OUT` the cash has already left, so a flag starts a recovery.
+For a `TRANSFER` the flag is meant to freeze the funds before the recipient cashes out, but this data cannot show
+that: every fraud `TRANSFER` in the holdout shows a recipient balance of 0 before and after, and no fraud transfer
+and fraud cash-out share an account (`src/business_impact.py`). The two types split the test-window fraud evenly:
+1,377 `TRANSFER` and 1,377 `CASH_OUT` frauds, 50.6% and 49.4% of the value.
 
 The data is PaySim, a public simulator built from the logs of a mobile-money service in Africa: 6,362,620
 transactions over 743 simulated hours (about 31 days). It is simulated data, not customer transactions.
 
-## Results
+## The questions and what I found
 
-The model was fit on hours 1 to 392 and calibrated on hours 393 to 490 (calibration is explained in step 6). Everything
-below, unless marked otherwise, is scored on the 132,136 TRANSFER and CASH_OUT transactions after hour 490, which the
-model never saw. Of those, 2,754 are fraud.
+The model was fit on hours 1 to 392 and calibrated on hours 393 to 490 (calibration is explained in step 6).
+Everything below, unless marked otherwise, is scored on the 132,136 TRANSFER and CASH_OUT transactions after hour
+490, which the model never saw. Of those, 2,754 are fraud.
 
 **Every figure here comes from a simulator, so how well the model would work on a real operator's transfers is
 unproven.** PaySim's fraud follows a few fixed patterns, which a model can learn almost perfectly (see Limits).
 
-- **Ranking quality: PR-AUC 0.9984.** PR-AUC is the area under the precision-recall curve, the average precision
-  across recall levels; a random model scores about the fraud rate, and 1.0 is perfect.
-- **It caught 2,742 of the 2,754 frauds (recall 99.6%).** Recall is the share of frauds the model flags.
-- **It froze 3 honest transfers (precision 99.9%).** Precision is the share of flags that were real fraud. The
-  holdout is fraud-heavy; at the whole simulation's lower fraud rate precision would be about 99.2% (Limits).
-- **It froze 99.98% of the fraud value immediately after it posted** (assumed reachable before cash-out for
-  the `TRANSFER` half, flagged for recovery for the `CASH_OUT` half — see "What this project does"), against
-  1.1% for the simulator's own built-in flag.
-- **It held up over time: walk-forward PR-AUC 0.9971.** Walk-forward means retraining and re-testing on four
-  successive later windows (step 8). It differs from 0.9984 because it averages four separate models on different
-  test windows, not the one holdout. Precision averaged 96.9% over those windows and fell to 88.1% in the last. The
-  ranking stayed good; the cut-off score that decides "flag or not" did not hold steady.
-- **Live demo:** [fraud-detection-alven.vercel.app](https://fraud-detection-alven.vercel.app). Type in a transfer's
-  amount and the sender and recipient balances before and after — the "after" balances are required because the
-  model only runs once they exist, which is the post-posting timing described above — and `api/score.py` returns
-  the fraud probability and whether it is above the flag line. It runs the same model, ported to plain Python.
-  Use it to poke at the model, not as fraud detection: see step 10 and Limits for how sensitive it is to the
-  sender's balances.
+**1. How well does it separate fraud from honest transfers?** Very well, on this simulator. PR-AUC is
+0.9984: the area under the precision-recall curve, where 1.0 is perfect. It caught 2,742 of the 2,754 frauds (recall 99.6%, the share of frauds flagged). Steps 3 to 7.
+
+**2. How many honest transfers does it freeze to do that?** 3 in this holdout (precision 99.9%, the share of flags
+that were fraud). Precision fell in a later window, as the next answer shows. The holdout is fraud-heavy; at the whole simulation's lower fraud rate precision would be about 99.2%
+(Limits). Step 7.
+
+**3. How much of the fraud money does it reach?** 99.98% of the fraud value was frozen or flagged right after
+posting, against 1.1% for the simulator's own built-in flag. The second table below compares each screen. Steps 2 and 7.
+
+**4. Does it keep working as time passes?** The ranking does; the cut-off does not. Retraining and re-testing on
+four successive later windows gives an average PR-AUC of 0.9971 (walk-forward, step 8). It differs from 0.9984
+because it averages four separate models on different test windows. Precision averaged 96.9% over those windows
+but fell to 88.1% in the last, so a deployment would review the cut-off on a schedule.
+
+**Live demo:** [fraud-detection-alven.vercel.app](https://fraud-detection-alven.vercel.app). Enter a transfer's
+amount and the sender's and recipient's balances before and after (the after balances are needed because the
+model runs once a transfer has posted), and `api/score.py` returns the fraud probability and whether it is above
+the flag line. Use it to explore the model, not as fraud
+detection: step 10 and Limits explain how sensitive it is to the sender's balances.
 
 | Measure on the holdout | Value | What it means |
 |---|---:|---|
@@ -85,11 +71,9 @@ unproven.** PaySim's fraud follows a few fixed patterns, which a model can learn
 The holdout rows come from the metrics `src/train.py` stores inside `model/xgb_fraud_model.pkl` (run `make train`); the
 walk-forward rows come from `dashboard/data/walk_forward_results.csv` (`make validate`).
 
-Money on the same holdout, from `src/business_impact.py` (amounts are PaySim's simulated currency units, and a
-fraud's value is its transaction amount; "stopped" in the script's own output means frozen immediately after
-posting, per the timing note above, not prevented from posting — and means "flagged for recovery" rather than
-"assumed reachable before cash-out" for the `CASH_OUT` half of that value, since those rows are the cash-out
-itself):
+Money on the same holdout, from `src/business_impact.py`. Amounts are PaySim's simulated currency units, and a
+fraud's value is its transaction amount. "Frozen" means flagged right after posting: funds assumed reachable for the
+`TRANSFER` half, flagged for recovery for the `CASH_OUT` half.
 
 | Screening | Fraud value frozen | Fraud value let through | Honest transfers frozen |
 |---|---:|---:|---:|
@@ -104,11 +88,10 @@ The 3 honest transfers frozen were worth 0.31 M in total. The built-in flag caug
 
 Each step adds one idea.
 
-1. **Look at the data** (`Fraud_Detection_System.ipynb`, Part 1). PaySim has 6,362,620 transactions and 8,213
+1. **Look at the data** ([the notebook in nbviewer](https://nbviewer.org/github/alvenyuka/Fraud-Detection-System/blob/main/Fraud_Detection_System.ipynb), Part 1). PaySim has 6,362,620 transactions and 8,213
    are fraud, which is 0.13%. Fraud only happens in two transaction types, TRANSFER and CASH_OUT, which leaves
    2,770,409 rows to model. One pattern stands out: in 97.82% of frauds the amount equals the sender's whole
-   balance, against 0.0% of legitimate transactions. The notebook's figures are in `figs/`, results in
-   `outputs/notebook_results.json`. Accuracy is useless here: a model that flags nothing is right 99.87% of the
+   balance, against 0.0% of legitimate transactions. Accuracy is useless here: a model that flags nothing is right 99.87% of the
    time and stops no fraud, so I count frauds caught and honest transfers frozen instead.
 
    ![Bar charts of transaction count and value by type: CASH_OUT, PAYMENT and CASH_IN are the most frequent, TRANSFER moves the most value](figs/transactions_by_type.png)
@@ -130,10 +113,8 @@ Each step adds one idea.
    ![Correlation heatmaps of the balance fields and the two error columns, for honest and fraud transactions](figs/balance_fingerprint.png)
 
    *Drawn by the notebook from its own error columns (balance change minus amount). In honest transactions the
-   sender error moves with the amount (correlation 0.99), because most honest senders whose balance is recorded
-   send more than that balance, so the gap grows with the amount (unrecorded senders are left out of this
-   correlation); in fraud it barely does (0.09), because fraud debits the sender exactly. Fraud shows on the
-   recipient side instead (0.65). The shipped features measure the same kind of gap.*
+   sender error moves with the amount (correlation 0.99, senders whose balance is recorded); in fraud it barely does (0.09), because fraud debits the
+   sender exactly. Fraud shows on the recipient side instead (0.65). The shipped features measure the same gap.*
 
 4. **Split by time, not at random.** I train on hours 1 to 490 (steps 1 to 392 fit the model, 393 to 490 calibrate it) and test on 491 to 743 (`src/config.py`,
    `time_based_split` in `src/train.py`). Fraud patterns change over time, and a random split would let the
@@ -219,22 +200,19 @@ Each step adds one idea.
 |---|---|---:|---|
 | [PaySim, Lopez-Rojas, Elmir and Axelsson (2016)](https://www.kaggle.com/datasets/ealaxi/paysim1) on Kaggle | Kaggle dataset licence | 6,362,620 transactions | 743 simulated hours |
 
-Fraud is 0.13% of all 6,362,620 transactions. Among TRANSFER and CASH_OUT only, the types the model scores, it is 0.21% in the training period and 2.08% in the holdout (132,136 transactions). The CSV is not
-committed; download it into `data/`.
+Fraud is 0.13% of all 6,362,620 transactions. Among TRANSFER and CASH_OUT only, the types the model scores, it is 0.21% in the training period and 2.08% in the holdout (132,136 transactions).
 
 ## Limits
 
-- **This is a post-posting check, not a pre-authorization block.** The largest feature needs the posted
-  sender/recipient balances, which only exist once the transfer has gone through (see "What this project
-  does" for the exact split). It cannot prevent a transfer from completing; "freeze before cash-out" for a
-  `TRANSFER` is the operational use the flag is meant for, not something this data demonstrates (see "What
-  this project does"), and for a `CASH_OUT` — 49.4% of the fraud value — the cash is already gone and the
-  useful action is recovery, not prevention. A system that must block the transfer itself before it posts
-  would need a different feature set (amount, pre-transfer balances, type) and a separately validated model.
+- **A post-posting check, not a pre-authorization block.** The largest feature needs the posted balances, so the
+  model cannot stop a transfer from completing. For a `CASH_OUT`, 49.4% of the fraud value, the cash is already
+  gone and the useful action is recovery. For a `TRANSFER`, freezing before cash-out is the intended use, not
+  something this data demonstrates. Blocking before posting would need a different feature set (amount,
+  pre-transfer balances, type) and a separately validated model.
 - **PaySim is a simulator, and no real operator's data was used.** Once these features exist its fraud is nearly
   deterministic, which is why the scores are so high. In the notebook a random forest reaches a PR-AUC of 1.0000.
-  The method (time split, cost-based threshold, walk-forward checks, drift monitoring) can be reused on real
-  transfers; these scores say nothing about how it would do there.
+  The method can be reused on real transfers;
+  these scores say nothing about how it would do there.
 - **The model detects full drains of the sender's account, nothing broader.** A fraud that skims part of an
   account scores near 0%, the same as an ordinary transaction.
 - **The holdout is fraud-heavy** (2.08% against 0.30% for TRANSFER and CASH_OUT over the whole simulation). At
@@ -276,9 +254,8 @@ model/          trained model, tuned settings, JSON export
 tests/          73 tests: time split, the two fixed leaks, accounting identity, threshold, PSI, API, port parity
 MODEL_CARD.md   intended use, evaluation, limitations
 docs/           METHODOLOGY.md: tuning, walk-forward details, drift findings
-Fraud_Detection_System.ipynb   guided build, written by build_notebook.py: data checks, exploration, a
-                               baseline, model comparison and value stopped; its scores come from its
-                               own nine inputs, not the shipped model
+Fraud_Detection_System.ipynb   guided build from build_notebook.py; scores from its own nine inputs,
+                               not the shipped model
 ```
 
 ## License
