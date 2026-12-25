@@ -263,13 +263,19 @@ def expected_numbers():
     seq += [fixed("1", "first hour"), fit_end, calibration_start, split_step, fixed("6", "step number")]
     seq += [holdout_rows, split_step]
     seq += [count(frauds)]
-    seq += [result(pr_auc)]
+    # Question 1: ranking and recall, then the steps that answer it
+    seq += [fixed("1", "question number"), result(pr_auc)]
     seq += [fixed("1.0", "PR-AUC of a perfect model")]
     seq += [count(caught), count(frauds), result(recall)]
-    seq += [result(str(false_alarms)), result(precision)]
-    seq += [result(pct(AT_REAL_RATE["precision"]))]
-    seq += [result(value_share), result(builtin_share)]
-    seq += [result(walk_pr_auc)]
+    seq += [fixed("3", "step number"), fixed("7", "step number")]
+    # Question 2: false alarms and precision
+    seq += [fixed("2", "question number"), result(str(false_alarms)), result(precision)]
+    seq += [result(pct(AT_REAL_RATE["precision"])), fixed("7", "step number")]
+    # Question 3: fraud value reached
+    seq += [fixed("3", "question number"), result(value_share), result(builtin_share)]
+    seq += [fixed("2", "step number"), fixed("7", "step number")]
+    # Question 4: holding up over time
+    seq += [fixed("4", "question number"), result(walk_pr_auc)]
     seq += [fixed("8", "step number"), result(pr_auc)]
     seq += [result(pct(SUMMARY["Precision"]["mean"])), result(last_precision)]
     seq += [fixed("10", "step number")]
@@ -472,10 +478,12 @@ def test_headline_sentences():
     model_row = IMPACT[f"Model, threshold {HOLDOUT['operating_threshold']:.4f}"]
     assert f"{recall:.1%}" == "99.6%" and f"{precision:.1%}" == "99.9%"
     assert f"{model_row['share_of_fraud_value_stopped']:.2%}" == "99.98%"
-    assert f"**Ranking quality: PR-AUC {HOLDOUT['pr_auc']:.4f}.**" in README
-    assert f"**It caught {caught:,} of the {frauds:,} frauds (recall {recall:.1%}).**" in README
-    assert f"**It froze {HOLDOUT['false_alarms']} honest transfers (precision {precision:.1%}).**" in README
-    assert f"**It froze {model_row['share_of_fraud_value_stopped']:.2%} of the fraud value immediately after it posted**" in README
+    # The four answers under "The questions and what I found", read with line breaks folded to spaces
+    flat = " ".join(README.split())
+    assert f"PR-AUC is {HOLDOUT['pr_auc']:.4f}: the area under the precision-recall curve" in flat
+    assert f"It caught {caught:,} of the {frauds:,} frauds (recall {recall:.1%}," in flat
+    assert f"lock out to do that?** {HOLDOUT['false_alarms']} (precision {precision:.1%}," in flat
+    assert f"reach?** {model_row['share_of_fraud_value_stopped']:.2%} of the fraud value was frozen or flagged right after posting" in flat
     assert "**Every figure here comes from a simulator" in README
 
 
