@@ -12,9 +12,8 @@ the money, built and tested on 6.36 million simulated transactions.
 ## What this project does
 
 In mobile money, a fraud flag freezes funds right after a transfer posts. A false alarm locks a legitimate person
-out of their own money; a missed fraud is a direct loss. My goal was to build the check a fraud team would run on
-every transfer, and answer four questions with it. Each answer points to the step in "How I built it" that
-produces it.
+out of their own money; a missed fraud is a direct loss. This project is the check a fraud team would run on every
+transfer, and below are the four questions they would ask of it.
 
 **When the check runs.** The model scores a transfer after it posts, not before it is authorised. Its two balance
 features, `orig_balance_discrepancy` (51.8% of the model's attribution, step 10) and `dest_balance_discrepancy`
@@ -38,16 +37,15 @@ Everything below, unless marked otherwise, is scored on the 132,136 TRANSFER and
 **Every figure here comes from a simulator, so how well the model would work on a real operator's transfers is
 unproven.** PaySim's fraud follows a few fixed patterns, which a model can learn almost perfectly (see Limits).
 
-**1. How well does it separate fraud from honest transfers?** Almost perfectly, on this simulator. PR-AUC is
-0.9984: the area under the precision-recall curve, where a random model scores about the fraud rate and 1.0 is
-perfect. It caught 2,742 of the 2,754 frauds (recall 99.6%, the share of frauds flagged). Steps 3 to 7.
+**1. How well does it separate fraud from honest transfers?** Very well, on this simulator. PR-AUC is
+0.9984: the area under the precision-recall curve, where 1.0 is perfect. It caught 2,742 of the 2,754 frauds (recall 99.6%, the share of frauds flagged). Steps 3 to 7.
 
-**2. How many honest customers does it lock out to do that?** 3 (precision 99.9%, the share of flags that were
-fraud). The holdout is fraud-heavy; at the whole simulation's lower fraud rate precision would be about 99.2%
+**2. How many honest transfers does it freeze to do that?** 3 in this holdout (precision 99.9%, the share of flags
+that were fraud). Precision fell in a later window, as the next answer shows. The holdout is fraud-heavy; at the whole simulation's lower fraud rate precision would be about 99.2%
 (Limits). Step 7.
 
 **3. How much of the fraud money does it reach?** 99.98% of the fraud value was frozen or flagged right after
-posting, against 1.1% for the simulator's own built-in flag. The money table below breaks it down. Steps 2 and 7.
+posting, against 1.1% for the simulator's own built-in flag. The second table below compares each screen. Steps 2 and 7.
 
 **4. Does it keep working as time passes?** The ranking does; the cut-off does not. Retraining and re-testing on
 four successive later windows gives an average PR-AUC of 0.9971 (walk-forward, step 8). It differs from 0.9984
@@ -115,7 +113,7 @@ Each step adds one idea.
    ![Correlation heatmaps of the balance fields and the two error columns, for honest and fraud transactions](figs/balance_fingerprint.png)
 
    *Drawn by the notebook from its own error columns (balance change minus amount). In honest transactions the
-   sender error moves with the amount (correlation 0.99); in fraud it barely does (0.09), because fraud debits the
+   sender error moves with the amount (correlation 0.99, senders whose balance is recorded); in fraud it barely does (0.09), because fraud debits the
    sender exactly. Fraud shows on the recipient side instead (0.65). The shipped features measure the same gap.*
 
 4. **Split by time, not at random.** I train on hours 1 to 490 (steps 1 to 392 fit the model, 393 to 490 calibrate it) and test on 491 to 743 (`src/config.py`,

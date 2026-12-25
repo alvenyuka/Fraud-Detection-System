@@ -482,7 +482,7 @@ def test_headline_sentences():
     flat = " ".join(README.split())
     assert f"PR-AUC is {HOLDOUT['pr_auc']:.4f}: the area under the precision-recall curve" in flat
     assert f"It caught {caught:,} of the {frauds:,} frauds (recall {recall:.1%}," in flat
-    assert f"lock out to do that?** {HOLDOUT['false_alarms']} (precision {precision:.1%}," in flat
+    assert f"freeze to do that?** {HOLDOUT['false_alarms']} in this holdout (precision {precision:.1%}," in flat
     assert f"reach?** {model_row['share_of_fraud_value_stopped']:.2%} of the fraud value was frozen or flagged right after posting" in flat
     assert "**Every figure here comes from a simulator" in README
 
