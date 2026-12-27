@@ -91,7 +91,7 @@ Each line is a decision I made, the option I turned down, and why.
 - **A split by time, not at random.** Fraud patterns change over time, and a random split would let the model learn from the future.
 - **Frauds caught and honest transfers frozen, not accuracy.** Fraud is a tiny share of transfers, and what a fraud team weighs is money stopped against customers locked out, which accuracy hides.
 - **Bookkeeping features, not the raw balance columns.** The raw balances taught the model "balance hit zero". Two features now measure how far each side misses the accounting rule. That narrowed the shortcut but did not remove it: `orig_drain_ratio` brings it back (see Problems I hit).
-- **A cut-off chosen from cost, not a fixed one.** A missed fraud is priced far above a false alarm, and the cut-off is picked on the calibration hours, never the test rows. On this holdout a cut-off of one half gives the same result, because the calibrated model gives only a few distinct scores.
+- **A cut-off chosen from cost, not a fixed one.** A missed fraud is priced far above a false alarm. Step seven shows how the cut-off is picked and why one half lands on the same holdout result.
 - **A standard-library scorer for the live demo, not the full model stack.** XGBoost, scikit-learn and scipy together are at or over Vercel's function size limit, so `api/score.py` re-implements the scoring and a parity test checks the two agree.
 
 ## How I built it
