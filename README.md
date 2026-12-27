@@ -84,6 +84,16 @@ fraud's value is its transaction amount. "Frozen" means flagged right after post
 
 The 3 honest transfers frozen were worth 0.31 M in total. The built-in flag caught 10 of the 2,754 frauds.
 
+## Choices I made
+
+Each line is a decision I made, the option I turned down, and why.
+
+- **A split by time, not at random.** Fraud patterns change over time, and a random split would let the model learn from the future.
+- **Frauds caught and honest transfers frozen, not accuracy.** A model that flags nothing looks almost perfectly accurate and stops no fraud.
+- **Bookkeeping features, not the raw balance columns.** The raw balances taught the model "balance hit zero" (see Problems I hit). The features measure how far each side misses the accounting rule instead.
+- **A cut-off chosen from cost, not the default of one half.** A missed fraud is priced far above a false alarm, and the cut-off is picked on the calibration hours, never the test rows.
+- **A standard-library scorer for the live demo, not the full model stack.** The web function cannot load XGBoost and scikit-learn, so `api/score.py` re-implements the scoring and a parity test checks the two agree.
+
 ## How I built it
 
 Each step adds one idea.
@@ -107,8 +117,7 @@ Each step adds one idea.
    amount. In PaySim fraud breaks it on the recipient's side: what was taken does not arrive. `src/features.py` builds five numbers: the amount, how far the sender's
    balances miss the rule (`orig_balance_discrepancy`), how far the recipient's miss it
    (`dest_balance_discrepancy`), the share of the sender's balance the transfer moves (`orig_drain_ratio`),
-   and the amount relative to the recipient's balance (`dest_amount_ratio`). The raw balance columns are left
-   out on purpose, see "Problems I hit".
+   and the amount relative to the recipient's balance (`dest_amount_ratio`).
 
    ![Correlation heatmaps of the balance fields and the two error columns, for honest and fraud transactions](figs/balance_fingerprint.png)
 
@@ -117,8 +126,7 @@ Each step adds one idea.
    sender exactly. Fraud shows on the recipient side instead (0.65). The shipped features measure the same gap.*
 
 4. **Split by time, not at random.** I train on hours 1 to 490 (steps 1 to 392 fit the model, 393 to 490 calibrate it) and test on 491 to 743 (`src/config.py`,
-   `time_based_split` in `src/train.py`). Fraud patterns change over time, and a random split would let the
-   model learn from the future. Among TRANSFER and CASH_OUT, the holdout fraud rate is 2.08% against 0.21% in training, so the test period has far more fraud.
+   `time_based_split` in `src/train.py`). Among TRANSFER and CASH_OUT, the holdout fraud rate is 2.08% against 0.21% in training, so the test period has far more fraud.
 
 5. **XGBoost, tuned.** XGBoost builds many small decision trees, each correcting the last one's mistakes.
    `src/tune.py` ran 40 trials with Optuna, a tool that searches settings automatically. I scored the trials only
@@ -164,8 +172,7 @@ Each step adds one idea.
     `dest_balance_discrepancy` 3.93%. The first two carry 77% of the attribution, so small changes to the
     sender's balances can swing the score a lot.
 
-11. **Export for the live API.** The web function cannot load the full XGBoost and scikit-learn stack.
-    `src/export_model_json.py` writes the trees and the calibration curve to `model/model_export.json`, and
+11. **Export for the live API.** `src/export_model_json.py` writes the trees and the calibration curve to `model/model_export.json`, and
     `api/score.py` re-implements the scoring with only Python's standard library. `tests/test_export_parity.py` generates 20,000 random transactions, scores them through both, and checks they
     agree (worst gap about 6.6e-08, as recorded in `api/score.py`).
 
