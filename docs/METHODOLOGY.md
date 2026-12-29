@@ -135,24 +135,17 @@ below it needs the 470MB PaySim CSV, and the notebook is the heavy one:
 | `make train` | yes | about a minute |
 | `make tune` | yes | 40 trials; the 2026-10-02 run took 4 hours on a machine shared with other jobs |
 | `make validate` | yes | under two minutes, four walk-forward folds |
-| the notebook, end to end | yes | 30 minutes for the stored run of 2026-10-30; peak memory was not re-measured for this run (an earlier run measured about 3 GB, sampled every 30 seconds) |
+| the notebook, end to end | yes | 22 minutes for the stored run of 2026-12-29, on a computer busy with other work; peak memory was not re-measured for this run (an earlier run measured about 3 GB, sampled every 30 seconds) |
 
-The notebook is the analysis behind the pipeline, written as a guided walkthrough a junior analyst can follow
-cell by cell. It has three parts of numbered steps; each step has a short explanation, a Concept line, one small
-code cell with a comment above every statement and a printout, and a Check your work cell with asserts (63 in all). Part 1, Prepare Data,
-loads the CSV with `pd.read_csv`, checks it, explores it by type, amount, time of day, account and balance
-pattern, works through two real frauds, turns the ledger identity into features behind a leakage guard, and
-splits by time. Part 2, Build Model, scores a documented rule as the baseline, then a two-question tree,
-XGBoost, a cut-off chosen from costs and restated at the real fraud rate, three more model families, a
-period-by-period check, SMOTE against class weights, and SHAP explanations. Part 3, Communicate Results, counts
-the fraud value stopped and the honest customers frozen by each screen, charts the model's drivers, runs
-`engineer_features` from `src/features.py` on two frauds, reads the shipped model's holdout files, states how the
-shipped pipeline differs, and writes `outputs/notebook_results.json`, which every number quoted from the notebook
-is checked against. It ends with a summary, limitations, next steps and a glossary.
+The notebook is the analysis behind the pipeline, in twelve short steps: inspect the data, clean it, look for patterns, build the
+two balance-gap clues, split by time, score two simple rules, train XGBoost, choose a cut-off (and restate it at the
+month's fraud rate and over four periods), compare other models and test the cleaning choices, explain the scores with SHAP, count the money flagged
+and the honest customers frozen, and compare with the final model in `src/`. It writes
+`outputs/notebook_results.json`, which every number quoted from the notebook is checked against.
 
 Thread counts are bounded by `N_JOBS` in the settings cell because boosted models copy the 2.6-million-row
-training frame per thread, so the peak memory is set by how many copies are alive at once. Random forests use
-`RF_JOBS` (4) threads, which share one copy of the data. Raise `N_JOBS` if you have the
+training frame per thread, so the peak memory is set by how many copies are alive at once. The random forest uses
+4 threads, which share one copy of the data. Raise `N_JOBS` if you have the
 headroom.
 
 ## Features
@@ -166,7 +159,7 @@ headroom.
 - Time-based train/test split at step 490, so no training row comes from after the test window
 - Balance-discrepancy feature engineering. The sender side dominates: `orig_balance_discrepancy` carries 51.8% of mean |SHAP| attribution and `orig_drain_ratio` 25.1%, so the two sender-side features carry 76.9% between them (`dashboard/data/feature_importance.json`). Only `orig_balance_discrepancy` and `dest_balance_discrepancy` (3.9%) — 55.7% combined — actually need the *posted* balances (`orig_drain_ratio` uses pre-transfer figures alone); that's still enough that the model as shipped only runs post-posting, not as a pre-authorization block — see README "What this project does" for the exact split, including the `TRANSFER`/`CASH_OUT` distinction
 - SHAP attribution (2,000-row representative sample; stable across seeds)
-- Teaching notebook comparing a readable two-question tree and four model families, on the notebook's own feature set
+- Notebook comparing two simple rules and four model families, on the notebook's own feature set
 - Inference script `src/predict.py`: scores a transaction or full CSV
 - Always-on live scoring demo (`api/score.py`), a pure-Python port whose agreement with the real model is enforced by a test rather than asserted in prose
 
@@ -271,8 +264,8 @@ The cost-optimal threshold swings from fold to fold (min 0.0210, max 1.0000, coe
 
 ### Exploratory model comparison (from the notebook, not the shipped pipeline)
 
-The notebook compares four model families, a two-question tree and a baseline rule on its own raw-plus-error-balance features, on the same time split
-(train to step 490, test after it). From the run of record in `outputs/notebook_results.json` (the 2026-10-30 run at commit 527a0b0; the model-comparison figures themselves are unchanged from the 2026-10-25 run, only the run's own provenance moved):
+The notebook compares four model families and two simple rules on its own raw-plus-error-balance features, on the same time split
+(train to step 490, test after it). From the run of record in `outputs/notebook_results.json` (the 2026-12-29 run; the model-comparison figures are unchanged from the 2026-10-25 run):
 
 | Model | PR-AUC | ROC-AUC | Recall @ 99% precision |
 |---|---|---|---|
@@ -281,7 +274,7 @@ The notebook compares four model families, a two-question tree and a baseline ru
 | XGBoost, class-weighted (482, from the training labels) | 0.9989 | 0.9990 | 0.9989 |
 | Logistic regression | 0.7901 | 0.9795 | 0.4503 |
 | LightGBM, class-weighted (482), min_child_samples 5 | 0.0338 | 0.6956 | 0.0000 |
-| Two-question tree (the two ledger errors, depth 2) | 0.4892 | 0.8694 | 0.0000 |
+| Whole-balance rule (amount equals the sender's balance) | 0.9765 | 0.9880 | 0.9760 |
 | Baseline rule (TRANSFER above 200,000) | 0.0283 | 0.5888 | 0.0000 |
 
 The previous stored run (30 September 2026) computed the class weight over training and test labels together
@@ -295,7 +288,7 @@ model, and the forest's literal 1.0000 on a simulator is more likely
 a sign of PaySim's determinism than of a better model. LightGBM collapses on the later window with these
 settings; the notebook does not isolate which setting causes it.
 
-The notebook renders the scoreboard, the cost curve, the period-by-period table and the SHAP charts inline. The stacking ensemble of earlier versions (also PR-AUC 1.0000) was dropped from the teaching notebook: it took about 40 minutes and added nothing a learner needs.
+The notebook shows the model comparison, the period-by-period table and the SHAP chart inline. The stacking ensemble of earlier versions (also PR-AUC 1.0000) was dropped: it took about 40 minutes and added nothing.
 
 ![Holdout precision and recall by threshold, and the four walk-forward folds, for the shipped model](../figures/threshold_tradeoff.png)
 
@@ -347,7 +340,7 @@ dataset, so they stay local steps behind the Makefile rather than running in CI.
 ## Roadmap
 
 - [x] Time-based evaluation harness
-- [x] Model comparison (teaching notebook: two-question tree, logistic regression, random forest, XGBoost, LightGBM)
+- [x] Model comparison (notebook: whole-balance rule, logistic regression, random forest, XGBoost, LightGBM)
 - [x] Calibration + SHAP attribution
 - [x] Inference script (`src/predict.py`)
 - [x] Training pipeline (`src/train.py`)

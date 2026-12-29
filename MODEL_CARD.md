@@ -47,7 +47,7 @@ subsample 0.60, colsample_bytree 0.81, min_child_weight 8, gamma 1.67, scale_pos
 Flagging `TRANSFER` and `CASH_OUT` transactions as fraud immediately after they post, in mobile-money systems
 similar to the PaySim simulation, so a fraud team can act on them — seizing the funds before cash-out for a
 `TRANSFER` (an assumed operational step this data doesn't itself demonstrate), or flagging for recovery for a
-`CASH_OUT`, since that row is itself the withdrawal (see README "What this project does" for the exact
+`CASH_OUT`, since that row is itself the withdrawal (see `docs/TECHNICAL_NOTES.md`, "What this project does", for the exact
 1,377 / 1,377, 50.6% / 49.4% split). The model's largest feature needs the posted sender/recipient balances, so it
 runs after the transfer completes, not before.
 

@@ -1,9 +1,9 @@
 {
   "provenance": {
-    "run_date_utc": "2026-11-10",
-    "runtime_minutes": 17,
-    "git_commit": "20ea966289a4dc8db4b6917f46ad9362262937bb",
-    "uncommitted_code_changes": true,
+    "run_date_utc": "2026-12-29",
+    "runtime_minutes": 22,
+    "git_commit": "f3f56a60142659dbdfa0f04c6d26ad185dc9cd93",
+    "uncommitted_code_changes": false,
     "python": "3.13.9",
     "packages": {
       "numpy": "2.4.6",
@@ -106,10 +106,10 @@
       "ROC-AUC": 0.5888378934337838,
       "Recall at 99% precision": 0.0
     },
-    "Two-question tree": {
-      "PR-AUC": 0.4892249183638353,
-      "ROC-AUC": 0.8694425812212904,
-      "Recall at 99% precision": 0.0
+    "Whole-balance rule": {
+      "PR-AUC": 0.9765343437665003,
+      "ROC-AUC": 0.9880174291938998,
+      "Recall at 99% precision": 0.9760348583877996
     },
     "XGBoost, class-weighted": {
       "PR-AUC": 0.9988932560103442,
@@ -213,13 +213,13 @@
         "honest customers frozen": 20797,
         "honest value frozen": 19571928624.879997
       },
-      "Two-question tree": {
-        "frauds caught": 1367,
-        "frauds missed": 1387,
-        "fraud value stopped": 2072168819.5,
-        "share of fraud value stopped": 0.49445515503040816,
-        "honest customers frozen": 79,
-        "honest value frozen": 33323426.050000004
+      "Whole-balance rule": {
+        "frauds caught": 2688,
+        "frauds missed": 66,
+        "fraud value stopped": 3543097149.53,
+        "share of fraud value stopped": 0.8454439782475712,
+        "honest customers frozen": 0,
+        "honest value frozen": 0.0
       },
       "XGBoost, 99%-precision cut-off (0.36)": {
         "frauds caught": 2751,
@@ -249,5 +249,11 @@
     "errorBalanceDest": 0.6220749020576477,
     "hour": 0.47626790404319763,
     "type": 0.14797964692115784
+  },
+  "cleaning_check": {
+    "pr_auc_without_marking_balances": 0.999576973610259,
+    "pr_auc_without_zero_amounts": 0.9988904195660311,
+    "zero_amount_frauds_in_test": 10,
+    "zero_amount_frauds_caught": 10
   }
 }

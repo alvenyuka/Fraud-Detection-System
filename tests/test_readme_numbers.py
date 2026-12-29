@@ -37,7 +37,8 @@ import config
 import features
 
 ROOT = Path(__file__).resolve().parent.parent
-README = (ROOT / "README.md").read_text(encoding="utf-8")
+# The full write-up; the short README.md is checked by the last test
+README = (ROOT / "docs" / "TECHNICAL_NOTES.md").read_text(encoding="utf-8")
 
 
 def read_json(relative_path):
@@ -274,6 +275,11 @@ def expected_numbers():
     # Question 3: fraud value reached
     seq += [fixed("3", "question number"), result(value_share), result(builtin_share)]
     seq += [fixed("2", "step number"), fixed("7", "step number")]
+    whole_balance = NOTEBOOK_RESULTS["impact"]["screens"]["Whole-balance rule"]
+    assert whole_balance["honest customers frozen"] == 0
+    seq += [count(whole_balance["frauds caught"]), result(pct(whole_balance["share of fraud value stopped"])),
+            result(str(caught - whole_balance["frauds caught"])),
+            result(pct(model_row["share_of_fraud_value_stopped"] - whole_balance["share of fraud value stopped"], 0))]
     # Question 4: holding up over time
     seq += [fixed("4", "question number"), result(walk_pr_auc)]
     seq += [fixed("8", "step number"), result(pr_auc)]
@@ -311,7 +317,7 @@ def expected_numbers():
     # Step 2: the built-in flag
     seq += [result(str(builtin["frauds_caught"])), count(frauds), result(builtin_share)]
     # Step 3: the balance fingerprint caption
-    sender_row = r"errorBalanceOrig\s+0\.99\s+0\.09"   # Step 1.25's table: honest, then fraud
+    sender_row = r"errorBalanceOrig\s+0\.99\s+0\.09"   # the table in the notebook's step 4: honest, then fraud
     recipient_row = r"errorBalanceDest\s+-0\.26\s+0\.65"
     seq += [from_notebook("0.99", sender_row), from_notebook("0.09", sender_row),
             from_notebook("0.65", recipient_row)]
@@ -493,3 +499,32 @@ def test_readme_test_count_matches_tests_folder():
     actual = count_collected_tests()
     for number in stated:
         assert int(number) == actual, f"README says {number} tests, tests/ holds {actual}"
+
+
+def test_every_number_on_the_front_page_is_in_the_technical_notes():
+    # README.md is the short version. Its numbers must all appear in the notes,
+    # which the other tests check against the results files.
+    pattern = re.compile(r"\d[\d,]*(?:\.\d+)?")
+    front_page = (ROOT / "README.md").read_text(encoding="utf-8")
+    notes = (ROOT / "docs" / "TECHNICAL_NOTES.md").read_text(encoding="utf-8")
+    front_page = re.sub(r"\]\([^)]*\)", "]", front_page)
+    front_page = re.sub(r"(?m)^\s*\d+\. ", "", front_page)
+    in_notes = set()
+    for number in pattern.findall(notes):
+        in_notes.add(number.rstrip(","))
+    missing = []
+    for number in pattern.findall(front_page):
+        if number.rstrip(",") not in in_notes:
+            missing.append(number)
+    assert not missing, f"README.md has numbers the technical notes do not: {missing}"
+
+    # The headline sentences are tied to the results themselves
+    headlines = [
+        f"tested it on {HOLDOUT['holdout_rows']:,} later ones",
+        f"It caught {HOLDOUT['frauds_caught']:,} of the {HOLDOUT['holdout_frauds']:,}.",
+        f"Only {HOLDOUT['false_alarms']} honest transfers were flagged",
+        f"only {SUMMARY['folds'][-1]['Precision']:.1%} of the flagged transfers were really fraud",
+    ]
+    flat = " ".join(front_page.split())
+    for sentence in headlines:
+        assert sentence in flat, f"README.md does not say: {sentence}"
