@@ -9,6 +9,14 @@ request that carries it is merged.
 
 ## [Unreleased]
 
+### Changed
+
+- `README.md` is a short plain-English front page. The previous README is now `docs/TECHNICAL_NOTES.md`.
+- `Fraud_Detection_System.ipynb` is shorter: 62 cells instead of 219, in twelve steps. It now starts by inspecting
+  and cleaning the data, and tests whether the cleaning choices change the result. The models, settings and
+  every figure in `outputs/notebook_results.json` outside the run record are unchanged, and a `cleaning_check` section is new.
+- All charts are in `figures/`; the separate `figs/` folder is gone. Seven charts nothing linked to were dropped.
+
 ## [1.1.0] - 2026-10-25
 
 The notebook becomes a guided build a newcomer can follow cell by cell. No model figure changes:
