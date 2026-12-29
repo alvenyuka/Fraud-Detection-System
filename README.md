@@ -41,9 +41,9 @@ The [notebook](https://nbviewer.org/github/alvenyuka/Fraud-Detection-System/blob
 
 ## Choices I made
 
-- **Counting frauds caught, not accuracy.** Only 0.13% of transactions are fraud. A model that never flags anything would look almost perfect.
-- **Testing on later transactions, not a random sample.** Fraud changes over time, so the fair test is the future.
-- **Comparing balances, not using them directly.** My first model learned that "balance is now zero" means fraud, and it flagged an innocent account holding 12 units. I changed the inputs, which helped but did not fully fix it.
+- **I count frauds caught rather than accuracy.** Only 0.13% of transactions are fraud, so a model that never flags anything would look almost perfect.
+- **The test uses later transactions instead of a random sample.** Fraud changes over time, so the fair test is the future.
+- **The model compares balances and does not use them directly.** My first one learned that "balance is now zero" means fraud, and it flagged an innocent account holding 12 units. The change helped but did not fully fix it.
 
 ## Limits
 

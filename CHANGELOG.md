@@ -13,8 +13,10 @@ request that carries it is merged.
 
 - `README.md` is a short plain-English front page. The previous README is now `docs/TECHNICAL_NOTES.md`.
 - `Fraud_Detection_System.ipynb` is shorter: 62 cells instead of 219, in twelve steps. It now starts by inspecting
-  and cleaning the data, and tests whether the cleaning choices change the result. The models, settings and
-  every figure in `outputs/notebook_results.json` outside the run record are unchanged, and a `cleaning_check` section is new.
+  and cleaning the data, and tests whether the cleaning choices change the result. Model figures are
+  unchanged, and `outputs/notebook_results.json` gains a `cleaning_check` section.
+- A rule I found in the data, "the whole balance was sent", replaces the two-question tree as the score to beat. It catches
+  2,688 of 2,754 test frauds with no false alarms, so the model's own gain is smaller than the first README suggested.
 - All charts are in `figures/`; the separate `figs/` folder is gone. Seven charts nothing linked to were dropped.
 
 ## [1.1.0] - 2026-10-25

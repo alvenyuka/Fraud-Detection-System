@@ -135,7 +135,7 @@ below it needs the 470MB PaySim CSV, and the notebook is the heavy one:
 | `make train` | yes | about a minute |
 | `make tune` | yes | 40 trials; the 2026-10-02 run took 4 hours on a machine shared with other jobs |
 | `make validate` | yes | under two minutes, four walk-forward folds |
-| the notebook, end to end | yes | 26 minutes for the stored run of 2026-12-29, on a computer busy with other work; peak memory was not re-measured for this run (an earlier run measured about 3 GB, sampled every 30 seconds) |
+| the notebook, end to end | yes | 22 minutes for the stored run of 2026-12-29, on a computer busy with other work; peak memory was not re-measured for this run (an earlier run measured about 3 GB, sampled every 30 seconds) |
 
 The notebook is the analysis behind the pipeline, in twelve short steps: inspect the data, clean it, look for patterns, build the
 two balance-gap clues, split by time, score two simple rules, train XGBoost, choose a cut-off (and restate it at the
@@ -274,7 +274,7 @@ The notebook compares four model families and two simple rules on its own raw-pl
 | XGBoost, class-weighted (482, from the training labels) | 0.9989 | 0.9990 | 0.9989 |
 | Logistic regression | 0.7901 | 0.9795 | 0.4503 |
 | LightGBM, class-weighted (482), min_child_samples 5 | 0.0338 | 0.6956 | 0.0000 |
-| Two-question tree (the two ledger errors, depth 2) | 0.4892 | 0.8694 | 0.0000 |
+| Whole-balance rule (amount equals the sender's balance) | 0.9765 | 0.9880 | 0.9760 |
 | Baseline rule (TRANSFER above 200,000) | 0.0283 | 0.5888 | 0.0000 |
 
 The previous stored run (30 September 2026) computed the class weight over training and test labels together
