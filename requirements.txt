@@ -22,9 +22,6 @@ shap==0.51.0
 # Hyperparameter tuning
 optuna==4.9.0
 
-# Interactive plotting (dashboard)
-plotly==6.9.0
-
 # Notebook execution (`make notebook` additionally needs jupyterlab, any recent version)
 nbformat==5.10.4
 nbconvert==7.17.1

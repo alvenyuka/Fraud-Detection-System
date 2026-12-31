@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-- Two simple checks are compared with the model. They catch 2,752 of 2,754 frauds with no false alarms, against 2,742 and 3.
-- New test of a thief who leaves a little money behind. The model drops to 451 of 2,744.
+- Two simple checks are compared with the model. On frauds that moved money it is a tie, 2,742 of 2,744 each. The checks raise no false alarms, against 3.
+- New test of a thief who leaves 1% behind. The model drops to 446 of 2,744 and the checks to 0.
+- Found that the model reacts to rounding errors. With balances rounded to the cent, false alarms go from 3 to 94. The model has not been changed yet.
 - The notebook is much shorter, finds the pattern on the earlier hours only, and trains the same model the demo uses.
 - One set of technical notes replaces two, and the README and model card are shorter.
 - The model, its settings and the demo have not changed.

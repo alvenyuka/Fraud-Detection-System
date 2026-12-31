@@ -1,11 +1,4 @@
-"""Input validation in api/score.py, the function behind the live demo.
-
-XGBoost treats NaN as missing and follows each split's default branch, while
-the pure-Python traversal compares NaN as "not less than" and goes right. The
-two disagree on exactly the inputs the parity test never generates, so the API
-must refuse them before scoring. The same goes for infinities, negative
-amounts or balances, and oversized request bodies.
-"""
+"""The demo must refuse missing, infinite, negative or oversized input."""
 import json
 import os
 import sys

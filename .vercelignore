@@ -8,13 +8,11 @@ __pycache__
 data
 model
 figures
-figs
 docs
 tests
 src
 dashboard
 outputs
-notes
 *.ipynb
 *.pkl
 *.md

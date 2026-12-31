@@ -92,12 +92,16 @@ def tune(data_path: str, n_trials: int, out_path: str) -> None:
     df = engineer_features(df)
 
     # Only the steps the tuning windows cover are kept; nothing after step 350.
-    training_period = df[df["step"] <= max(end for _, end in TUNING_SPLITS)]
+    training_period = df[df["step"] <= TUNING_SPLITS[-1][1]]
 
     study = optuna.create_study(direction="maximize", sampler=optuna.samplers.TPESampler(seed=42))
     log.info("Starting hyperparameter search: %d trials over %d rows ...", n_trials, len(training_period))
+
+    def run_trial(trial):
+        return score_one_trial(suggest_hyperparameters(trial), training_period, trial)
+
     study.optimize(
-        lambda trial: score_one_trial(suggest_hyperparameters(trial), training_period, trial),
+        run_trial,
         n_trials=n_trials,
         show_progress_bar=False,
     )

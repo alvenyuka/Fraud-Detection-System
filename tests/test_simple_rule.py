@@ -40,3 +40,9 @@ def test_leaving_one_percent_gets_past_the_two_checks(transfers):
 def test_a_recipient_that_was_not_recorded_stays_that_way(transfers):
     changed = leave_some_behind(transfers, 0.01)
     assert changed.iloc[1]["newbalanceDest"] == 0
+
+
+def test_a_sender_balance_that_never_changed_stays_that_way(transfers):
+    transfers["newbalanceOrig"] = transfers["oldbalanceOrg"]
+    changed = leave_some_behind(transfers, 0.01)
+    assert (changed["newbalanceOrig"] == transfers["oldbalanceOrg"]).all()

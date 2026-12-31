@@ -1,8 +1,8 @@
 # Do you need a model to catch mobile-money fraud?
 
-A thief gets into your mobile-money account and sends everything to a stranger. I trained a model to spot that, using 6.36 million simulated transactions. It caught 2,742 of 2,754 frauds and wrongly stopped 3 honest transfers.
+A thief gets into your mobile-money account and sends everything to a stranger. I trained a model to spot that, using 6.36 million simulated transactions. It caught 2,742 of 2,754 frauds and wrongly flagged 3 honest transfers.
 
-Then I tried two simple checks. They caught **2,752, with no false alarms**.
+Then I tried two simple checks. They did just as well: **2,752 caught, with no false alarms**. The 10 extra were transfers of zero, so I call it a tie.
 
 [![tests](https://github.com/alvenyuka/Fraud-Detection-System/actions/workflows/ci.yml/badge.svg)](https://github.com/alvenyuka/Fraud-Detection-System/actions/workflows/ci.yml)
 
@@ -12,30 +12,30 @@ Then I tried two simple checks. They caught **2,752, with no false alarms**.
 
 ## The two checks
 
-1. Does the transfer send the whole balance?
-2. Does it send exactly 10 million, the most the simulator allows at once?
+1. Does the transfer send exactly the whole balance?
+2. Does it send exactly 10 million, from an account that holds at least that much? No thief in the earlier hours took more.
 
-I found both patterns in the first 490 hours of the data and tested them on the next 253. The first is the strongest: 97.9% of the earlier frauds emptied the account to the last unit, and not one of 2.6 million honest transfers did.
+I found both patterns in the first 490 hours of the data and tested them on the next 253. The first is the strongest: 97.9% of the earlier frauds sent the balance to the last unit, and none of 2.6 million honest transfers did.
 
-The checks have another advantage. They need only the amount and the balance *before* the transfer, so they could stop it. My model also needs the balances afterwards, when the money has already moved.
+The checks have one advantage. They need only the amount and the balance *before* the transfer, so they could stop it. My model also needs the balances afterwards, when the money has already moved. When I trained a model on the "before" numbers only, it raised 393 false alarms.
 
 ## Why I don't trust the high scores
 
-A result this good made me suspicious, so I changed one thing. What if the thief leaves 1% of the money behind?
+A result this good made me suspicious, so I changed one thing. What if the thief leaves a little money behind?
 
-![Bar chart. When the thief takes everything, all three methods catch 99.9%. When the thief leaves 1% behind, the two checks catch none, the model 16%, and a wider check for 95% of the balance or more 99.9%](figures/one_percent_left.png)
+![Bar chart. When the thief takes everything, all three methods catch 99.9%. When the thief leaves 1% behind, the two checks catch none, the model 16% and the wider check 99.9%. When the thief leaves 10% behind, the model catches 15% and both kinds of check none](figures/thief_leaves_some.png)
 
-The two checks caught nothing, and the model caught 16%. Both had learned one habit of the simulated thieves, not fraud in general.
+With 1% left behind, the two checks caught nothing and the model caught 16%. The high scores came mostly from one habit of the simulated thieves.
 
-A wider check, "sends 95% or more of the balance", still caught 99.9%. But it also stopped 577 honest transfers, or 4 to 5 in every 1,000.
+I also tried a wider check: flag a transfer the balance covers, if it sends 95% or more of it. That survives the 1% trick, but it only moves the line. A thief who leaves 10% gets past it every time. It also stopped 577 honest transfers, about 1 in 25 of those the balance covered.
 
-**What I would do with this:** start with the wider check, and ask the customer to confirm with their PIN again instead of freezing the money. I would train a model once there was real data with customer history.
+**What I take from this:** a fixed rule or a model trained on one kind of theft is easy to get around. Before building a bigger model, I would ask for a company's own data with customer history, and use the simple checks as the score to beat.
 
 ## How I got there
 
 1. **Inspected the data.** Nothing was missing or repeated, but the balances often made no sense. Nine in ten honest transfers sent more than the sender had.
 2. **Cleaned it.** Fraud only happens in transfers and cash-outs, so I kept those two types: 2,770,409 rows. I marked the strange balances and kept the rows, because dropping them would have removed most honest transfers.
-3. **Set the later hours aside** before looking for patterns.
+3. **Split by time.** I looked for patterns in the earlier hours and kept the later ones for the test.
 4. **Built the checks, then the model.** The model is XGBoost, which combines many small decision trees.
 5. **Tested both** on 132,136 later transfers, and again with the thief's habit changed.
 
@@ -43,17 +43,18 @@ The [notebook](https://nbviewer.org/github/alvenyuka/Fraud-Detection-System/blob
 
 ## Choices I made
 
-- **I count frauds caught and honest people stopped, not accuracy.** Only 0.13% of transactions are fraud, so a model that never flags anything would be 99.87% accurate.
+- **I count frauds caught and false alarms, not accuracy.** Only 0.13% of transactions are fraud, so a model that never flags anything would be 99.87% accurate.
 - **I tested on later hours instead of a random sample.** A fraud team can only learn from the past.
-- **I say the checks win, rather than hiding them behind the model.** They catch more frauds here and are easier to explain.
+- **I report the checks beside the model, not only the model.** They catch as much here and are easier to explain.
 
 ## Limits
 
 - The data comes from a simulator called PaySim. I would not expect scores like these at a real company.
-- No honest customer in the data empties an account. In real life people do, so the first check would raise false alarms.
-- The 1% test is my own change to the data. It shows a weakness, not how real thieves behave.
+- The checks look better here than they would in real life. Most honest transfers in the data are for more than the sender's balance, which a bank would refuse, and none is for exactly the balance.
+- Leaving money behind is my own change to the data. It shows a weakness, not how thieves behave.
+- The model's 3 false alarms are partly luck. It reacts to rounding errors smaller than a cent, and with balances rounded to the cent it wrongly flags 94.
+- I had seen the whole file in earlier versions of this project, so the later hours were not a blind test.
 - The model caught slightly more of the money, 99.98% against 99.82%, because the checks missed one large fraud.
-- Ten of the frauds the checks caught had an amount of zero, which looks like a fault in the simulator.
 
 <a name="reproduce"></a>
 

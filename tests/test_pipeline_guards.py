@@ -1,15 +1,4 @@
-"""Regression tests for the two leaks this repository fixed, and for the
-calibration split and the scoring entry point that every result depends on.
-
-1. Tuning rows must never be reporting rows. Hyperparameters chosen to maximise
-   PR-AUC on a window make any metric later reported on that window optimistic.
-2. The decision threshold must be chosen on calibration labels, never on test
-   labels. Choosing it on the test rows makes precision and recall
-   oracle-thresholded.
-
-Both leaks were present once and were fixed. Without a test either can come
-back through an innocent-looking edit, and no metric would show it.
-"""
+"""Tuning hours and test answers must not leak into the results."""
 import warnings
 
 import joblib
@@ -58,10 +47,6 @@ def _synthetic_paysim(n_steps=100, rows_per_step=40, seed=0):
     return engineer_features(frame)
 
 
-# --------------------------------------------------------------------------
-# Leak 1: tuning windows against reporting windows
-# --------------------------------------------------------------------------
-
 def test_every_tuning_window_ends_before_every_reporting_window():
     last_tuning_step = max(end for _, end in TUNING_SPLITS)
     first_fold_train_end = min(start for start, _ in FOLDS)
@@ -73,10 +58,6 @@ def test_folds_are_ordered_and_do_not_overlap():
     for (start, end), (next_start, _) in zip(FOLDS, FOLDS[1:]):
         assert start < end <= next_start
 
-
-# --------------------------------------------------------------------------
-# Leak 2: the threshold is chosen on calibration labels
-# --------------------------------------------------------------------------
 
 def test_run_one_fold_picks_its_threshold_on_the_calibration_split(monkeypatch):
     df = _synthetic_paysim()
@@ -100,10 +81,6 @@ def test_run_one_fold_picks_its_threshold_on_the_calibration_split(monkeypatch):
     assert result["n_test"] == n_test
 
 
-# --------------------------------------------------------------------------
-# The time-ordered calibration split
-# --------------------------------------------------------------------------
-
 def test_calibration_split_is_the_latest_steps():
     df = _synthetic_paysim(n_steps=490)
     fit, calibration = split_off_latest_steps(df)
@@ -120,10 +97,6 @@ def test_calibration_split_refuses_a_side_without_fraud():
     with pytest.raises(ValueError):
         split_off_latest_steps(df)
 
-
-# --------------------------------------------------------------------------
-# predict.score_dataframe and predict.load_model
-# --------------------------------------------------------------------------
 
 class _RecordingModel:
     """Stands in for the calibrated model: returns the drain ratio as the score."""
@@ -206,10 +179,6 @@ def test_load_model_is_silent_when_versions_match(tmp_path):
         warnings.simplefilter("error")
         load_model(str(path))
 
-
-# --------------------------------------------------------------------------
-# Tuning records the tree count it actually scored (needs optuna, which CI skips)
-# --------------------------------------------------------------------------
 
 def test_a_trial_records_its_median_early_stopped_tree_count():
     optuna = pytest.importorskip("optuna")

@@ -1,10 +1,11 @@
 # Model card: fraud model for PaySim
 
-The model behind the [live demo](https://fraud-detection-alven.vercel.app). It scores a mobile-money transfer or cash-out just after it happens. Version 1.6, trained 2 October 2026 by Alven Yuka.
+The model behind the [live demo](https://fraud-detection-alven.vercel.app). It scores a mobile-money transfer or cash-out just after it happens. Trained on 2 October 2026 by Alven Yuka.
 
 ## Before you use it
 
 - **Two simple checks do as well on this data.** See the [README](README.md).
+- **It reacts to rounding errors smaller than a cent.** With balances rounded to the cent, it wrongly flags 94 honest transfers, not 3.
 - **Do not use it on real transfers.** It was trained on simulated data only.
 - **It cannot block a transfer.** Two of its inputs need the balances afterwards.
 - **It mostly recognises emptied accounts.** An honest person who sends everything can be flagged, and a thief who leaves 1% behind usually is not.

@@ -63,7 +63,7 @@ def calculate_psi(reference_values: np.ndarray, current_values: np.ndarray, n_bi
 
 
 def verdict(psi: float) -> str:
-    """Conventional reading of a PSI value: stable below 0.1, significant shift from 0.25."""
+    """Common rule-of-thumb reading of a PSI value: stable below 0.1, significant shift from 0.25."""
     if psi >= 0.25:
         return "significant shift"
     if psi >= 0.1:

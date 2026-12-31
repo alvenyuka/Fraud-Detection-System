@@ -28,40 +28,50 @@ def methods(results):
     return results["later_hours"]["methods"]
 
 
+def share_left_row(results, share_left):
+    for row in results["thief_leaves_some"]:
+        if row["share_left"] == share_left:
+            return row
+
+
 def test_readme(results, methods):
     model, checks, wider = methods["Trained model"], methods["Two checks"], methods["Wider check"]
     frauds = model["frauds_caught"] + model["frauds_missed"]
+    one, ten = share_left_row(results, 0.01), share_left_row(results, 0.10)
     assert checks["honest_transactions_frozen"] == 0
-    assert 4 < 1000 * wider["honest_transactions_frozen"] / results["later_hours"]["honest"] < 5
-    leaves_one_percent = {}
-    for row in results["thief_leaves_some"]:
-        if row["share_left"] == 0.01:
-            leaves_one_percent = row
-    assert leaves_one_percent["Two checks"] == 0
+    assert checks["frauds_caught_that_moved_money"] == model["frauds_caught_that_moved_money"]  # "a tie"
+    assert one["Two checks"] == 0
+    assert ten["Two checks"] == 0 and ten["Wider check"] == 0
+    assert round(results["later_hours"]["honest_the_balance_covers"] / wider["honest_transactions_frozen"]) == 25
     assert_says("README.md", [
-        f"caught {model['frauds_caught']:,} of {frauds:,} frauds and wrongly stopped {model['honest_transactions_frozen']} honest",
-        f"They caught **{checks['frauds_caught']:,}, with no false alarms**",
-        f"the model caught {leaves_one_percent['Trained model'] / leaves_one_percent['frauds']:.0%}",
-        f"still caught {leaves_one_percent['Wider check'] / leaves_one_percent['frauds']:.1%}",
+        f"caught {model['frauds_caught']:,} of {frauds:,} frauds and wrongly flagged {model['honest_transactions_frozen']} honest",
+        f"They did just as well: **{checks['frauds_caught']:,} caught, with no false alarms**",
+        f"The {checks['frauds_caught'] - model['frauds_caught']} extra were transfers of zero",
+        f"the model caught {one['Trained model'] / one['frauds']:.0%}",
+        f"the model {one['Trained model'] / one['frauds']:.0%} and the wider check {one['Wider check'] / one['frauds']:.1%}",
+        f"the model catches {ten['Trained model'] / ten['frauds']:.0%}",
         f"stopped {wider['honest_transactions_frozen']} honest transfers",
+        f"it raised {methods['Model on before-transfer numbers']['honest_transactions_frozen']} false alarms",
+        f"it wrongly flags {methods['Trained model, rounded to cents']['honest_transactions_frozen']}",
         f"on {results['later_hours']['transfers']:,} later transfers",
         f"{model['share_of_fraud_value_stopped']:.2%} against {checks['share_of_fraud_value_stopped']:.2%}",
     ])
 
 
 def test_notes_compare_methods(results, methods):
-    names = {"PaySim's own flag": "PaySim's own flag", "Whole balance only": "Whole balance only", "Two checks": "Two checks",
-             "Trained model": "Trained model", "Wider check": "Wider check, 95% or more"}
     phrases = []
-    for name, label in names.items():
-        row = methods[name]
-        phrases.append(f"| {label} | {row['frauds_caught']:,} | {row['honest_transactions_frozen']} | "
-                       f"{row['share_of_fraud_value_stopped']:.2%} |")
+    for name, row in methods.items():
+        phrases.append(f"| {name} | {row['frauds_caught']:,} | {row['frauds_caught_that_moved_money']:,} | "
+                       f"{row['honest_transactions_frozen']} | {row['share_of_fraud_value_stopped']:.2%} |")
     for row in results["thief_leaves_some"]:
-        phrases.append(f"| {row['share_left'] * 100:g}% | {row['Two checks']:,} | {row['Trained model']:,} | {row['Wider check']:,} |")
-    earlier = results["earlier_hours"]
+        phrases.append(f"| {row['share_left'] * 100:g}% | {row['Two checks']:,} | {row['Trained model']:,} | "
+                       f"{row['Model on before-transfer numbers']:,} | {row['Wider check']:,} |")
+    earlier, later = results["earlier_hours"], results["later_hours"]
     assert earlier["two_checks_false_alarms"] == 0
     phrases.append(f"catch {earlier['two_checks_caught']:,} of {earlier['frauds']:,} frauds")
+    phrases.append(f"it stops {earlier['wider_check_false_alarms']:,} honest transfers")
+    phrases.append(f"{later['honest_the_balance_covers']:,} of {later['honest']:,} in the later hours, and "
+                   f"{earlier['honest_the_balance_covers']:,} of {earlier['honest']:,}")
     assert_says("docs/TECHNICAL_NOTES.md", phrases)
 
 

@@ -5,11 +5,14 @@
     "largest_fraud": 10000000.0,
     "frauds_at_the_maximum": 161,
     "two_checks_caught": 5427,
-    "two_checks_false_alarms": 0
+    "two_checks_false_alarms": 0,
+    "honest_the_balance_covers": 259194,
+    "wider_check_false_alarms": 9683
   },
   "later_hours": {
     "transfers": 132136,
     "honest": 129382,
+    "honest_the_balance_covers": 14397,
     "zero_amount_frauds": 10,
     "methods": {
       "PaySim's own flag": {
@@ -19,7 +22,8 @@
         "fraud_value_missed": 4144337639.0000005,
         "share_of_fraud_value_stopped": 0.011089689939183626,
         "honest_transactions_frozen": 0,
-        "honest_value_frozen": 0.0
+        "honest_value_frozen": 0.0,
+        "frauds_caught_that_moved_money": 10
       },
       "Whole balance only": {
         "frauds_caught": 2688,
@@ -28,7 +32,8 @@
         "fraud_value_missed": 647715300.1300001,
         "share_of_fraud_value_stopped": 0.8454439782475712,
         "honest_transactions_frozen": 0,
-        "honest_value_frozen": 0.0
+        "honest_value_frozen": 0.0,
+        "frauds_caught_that_moved_money": 2678
       },
       "Two checks": {
         "frauds_caught": 2752,
@@ -37,7 +42,8 @@
         "fraud_value_missed": 7715300.130000114,
         "share_of_fraud_value_stopped": 0.9981589965614839,
         "honest_transactions_frozen": 0,
-        "honest_value_frozen": 0.0
+        "honest_value_frozen": 0.0,
+        "frauds_caught_that_moved_money": 2742
       },
       "Trained model": {
         "frauds_caught": 2742,
@@ -46,7 +52,28 @@
         "fraud_value_missed": 752919.3000001907,
         "share_of_fraud_value_stopped": 0.9998203404926743,
         "honest_transactions_frozen": 3,
-        "honest_value_frozen": 310876.08
+        "honest_value_frozen": 310876.08,
+        "frauds_caught_that_moved_money": 2742
+      },
+      "Trained model, rounded to cents": {
+        "frauds_caught": 2742,
+        "frauds_missed": 12,
+        "fraud_value_stopped": 4190059530.36,
+        "fraud_value_missed": 752919.3000001907,
+        "share_of_fraud_value_stopped": 0.9998203404926743,
+        "honest_transactions_frozen": 94,
+        "honest_value_frozen": 11970698.290000001,
+        "frauds_caught_that_moved_money": 2742
+      },
+      "Model on before-transfer numbers": {
+        "frauds_caught": 2753,
+        "frauds_missed": 1,
+        "fraud_value_stopped": 4190413404.58,
+        "fraud_value_missed": 399045.08000040054,
+        "share_of_fraud_value_stopped": 0.9999047809739057,
+        "honest_transactions_frozen": 393,
+        "honest_value_frozen": 74594128.2,
+        "frauds_caught_that_moved_money": 2743
       },
       "Wider check": {
         "frauds_caught": 2752,
@@ -55,7 +82,8 @@
         "fraud_value_missed": 7715300.130000114,
         "share_of_fraud_value_stopped": 0.9981589965614839,
         "honest_transactions_frozen": 577,
-        "honest_value_frozen": 79200539.53
+        "honest_value_frozen": 79200539.53,
+        "frauds_caught_that_moved_money": 2742
       }
     }
   },
@@ -90,35 +118,48 @@
       "share_left": 0,
       "frauds": 2744,
       "Two checks": 2742,
-      "Trained model": 2743,
+      "Trained model": 2742,
+      "Model on before-transfer numbers": 2743,
       "Wider check": 2742
     },
     {
       "share_left": 0.001,
       "frauds": 2744,
       "Two checks": 0,
-      "Trained model": 2743,
+      "Trained model": 2742,
+      "Model on before-transfer numbers": 2743,
       "Wider check": 2742
     },
     {
       "share_left": 0.01,
       "frauds": 2744,
       "Two checks": 0,
-      "Trained model": 451,
+      "Trained model": 446,
+      "Model on before-transfer numbers": 1174,
       "Wider check": 2742
     },
     {
-      "share_left": 0.05,
+      "share_left": 0.04,
       "frauds": 2744,
       "Two checks": 0,
-      "Trained model": 438,
+      "Trained model": 434,
+      "Model on before-transfer numbers": 1164,
       "Wider check": 2742
+    },
+    {
+      "share_left": 0.06,
+      "frauds": 2744,
+      "Two checks": 0,
+      "Trained model": 429,
+      "Model on before-transfer numbers": 1155,
+      "Wider check": 0
     },
     {
       "share_left": 0.1,
       "frauds": 2744,
       "Two checks": 0,
-      "Trained model": 421,
+      "Trained model": 416,
+      "Model on before-transfer numbers": 1134,
       "Wider check": 0
     }
   ]

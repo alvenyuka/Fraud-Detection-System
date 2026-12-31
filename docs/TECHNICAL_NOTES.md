@@ -13,33 +13,42 @@ Definitions, scores and problems behind the [README](../README.md). The model on
 
 ## The checks against the model, later hours
 
-| Method | Frauds caught | False alarms | Fraud value caught |
-|---|---:|---:|---:|
-| PaySim's own flag | 10 | 0 | 1.11% |
-| Whole balance only | 2,688 | 0 | 84.54% |
-| Two checks | 2,752 | 0 | 99.82% |
-| Trained model | 2,742 | 3 | 99.98% |
-| Wider check, 95% or more | 2,752 | 577 | 99.82% |
+| Method | Frauds caught | Of those, moved money | False alarms | Fraud value caught |
+|---|---:|---:|---:|---:|
+| PaySim's own flag | 10 | 10 | 0 | 1.11% |
+| Whole balance only | 2,688 | 2,678 | 0 | 84.54% |
+| Two checks | 2,752 | 2,742 | 0 | 99.82% |
+| Trained model | 2,742 | 2,742 | 3 | 99.98% |
+| Trained model, rounded to cents | 2,742 | 2,742 | 94 | 99.98% |
+| Model on before-transfer numbers | 2,753 | 2,743 | 393 | 99.99% |
+| Wider check | 2,752 | 2,742 | 577 | 99.82% |
 
-- **Two checks:** the amount equals the sender's balance before the transfer, or the amount is exactly 10,000,000 and the balance is at least that.
-- **Wider check:** the amount is at least 95% of what the sender could send, which is the balance or 10,000,000, whichever is smaller.
-- In hours 1 to 490 the two checks catch 5,427 of 5,459 frauds, also with no false alarms.
+Ten of the 2,754 frauds have an amount of zero, so 2,744 moved money.
+
+- **Two checks:** the amount equals the sender's balance before the transfer, or the amount is exactly 10,000,000 and the balance is at least that. In hours 1 to 490 they catch 5,427 of 5,459 frauds, with no false alarms.
+- **Wider check:** the balance covers the amount, and the amount is at least 95% of the balance (or of 10,000,000, if that is smaller). 95% is a round number, not a tuned one. In hours 1 to 490 it stops 9,683 honest transfers.
+- **Honest transfers the checks could have flagged:** only 14,397 of 129,382 in the later hours, and 259,194 of 2,632,814 in the earlier ones. In the rest, the amount is more than the recorded balance.
+- **The second check had no chance to go wrong in the test.** No honest sender in the later hours holds 10 million.
+- **Before-transfer model:** the same settings and training hours, with only the amount, both opening balances and two ratios built from them.
 
 ## If the thief leaves money behind
 
-I take the 2,744 later frauds with an amount above zero and lower each amount. The sender keeps the difference, and the recipient gets less where that was recorded. `src/simple_rule.py` does this.
+I take the 2,744 later frauds that moved money and lower each amount. The sender keeps the difference and the recipient gets less, except where the file never changed that balance. `src/simple_rule.py` does this.
 
-| Left behind | Two checks | Trained model | Wider check |
-|---:|---:|---:|---:|
-| 0% | 2,742 | 2,743 | 2,742 |
-| 0.1% | 0 | 2,743 | 2,742 |
-| 1% | 0 | 451 | 2,742 |
-| 5% | 0 | 438 | 2,742 |
-| 10% | 0 | 421 | 0 |
+| Left behind | Two checks | Trained model | Before-transfer model | Wider check |
+|---:|---:|---:|---:|---:|
+| 0% | 2,742 | 2,742 | 2,743 | 2,742 |
+| 0.1% | 0 | 2,742 | 2,743 | 2,742 |
+| 1% | 0 | 446 | 1,174 | 2,742 |
+| 4% | 0 | 434 | 1,164 | 2,742 |
+| 6% | 0 | 429 | 1,155 | 0 |
+| 10% | 0 | 416 | 1,134 | 0 |
+
+The before-transfer model holds up better than the one in the demo, but it still loses more than half of the frauds at 1%.
 
 ## The model over time
 
-The model is retrained four times, each time on everything before the test hours. It chooses its cut-off from the last fifth of its training hours. The two checks never change.
+The model is retrained four times, each time on everything before the test hours. It chooses its cut-off from the last fifth of its training hours. The two checks never change. They were found in hours 1 to 490, so only the last two rows are a fair test of them.
 
 | Test hours | PR-AUC | Cut-off | Model: precision | recall | Checks: caught | false alarms |
 |---|---:|---:|---:|---:|---:|---:|
@@ -60,6 +69,8 @@ Precision is the share of flags that were fraud. Recall is the share of frauds t
 - **I tuned on hours I later reported.** Some tuning windows overlapped the test hours. Tuning now stops at hour 350, before any reported result.
 - **I chose cut-offs on the test answers.** In the four-period test, each cut-off was picked using that period's own answers. It is now picked on earlier hours. `tests/test_pipeline_guards.py` checks both fixes.
 - **I missed the second check for a long time.** Earlier versions compared the model with the whole-balance check only and said the model added 54 large frauds. Every one of the 66 frauds that check missed came from an account holding more than 10 million, and 64 of them were for exactly 10 million.
+
+- **The model reacts to rounding errors.** One input is how far the sender's balance is from what it should be. When that is 0, the computer sometimes stores a number like 0.0000001, and the model reads it as a sign of an honest transfer. Rounded to the cent, false alarms on the later hours go from 3 to 94. The model in the demo still has this fault.
 
 ## Other limits
 
