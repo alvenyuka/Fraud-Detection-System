@@ -1,11 +1,4 @@
-"""
-features.py: shared feature engineering for the Fraud Detection System.
-
-Single source of truth for the PaySim loading/filtering and balance-discrepancy
-feature engineering used by train.py, predict.py, tune.py, validate.py, and
-monitoring.py. Keeping this in one place means every script that scores or
-trains on PaySim data does it identically.
-"""
+"""Load PaySim, build the five inputs, split off the calibration hours and choose the cut-off."""
 
 import logging
 
@@ -23,19 +16,8 @@ COST_PER_FALSE_ALARM = 10
 
 ACTIVE_TYPES = {"TRANSFER", "CASH_OUT"}
 
-# The raw balance columns (oldbalanceOrg, newbalanceOrig, oldbalanceDest,
-# newbalanceDest) used to be model inputs alongside the engineered features
-# below. Testing found that let the model take a shortcut: PaySim's simulated
-# fraud almost always drains the sender's account to exactly zero, so the
-# model learned "balance hits zero" as a fraud signal on its own -- even for
-# a transaction with a perfectly consistent, zero-discrepancy destination
-# update (e.g. closing an account, or moving your whole balance somewhere
-# else, which are completely normal, non-fraudulent things to do). Dropping
-# the raw balances was meant to make the model rely only on whether the
-# accounting identity actually breaks. It did so only in part:
-# orig_drain_ratio still encodes a full drain, and the shipped model still
-# flags a fully consistent full drain (dashboard/data/scenario_table.json,
-# written by src/scenarios.py). MODEL_CARD.md explains why.
+# The raw balances are left out, because the first model learned "the balance is now zero" from them.
+# orig_drain_ratio still carries part of that signal. See docs/TECHNICAL_NOTES.md.
 FEATURE_COLS = [
     "amount",
     "orig_balance_discrepancy",
@@ -57,18 +39,7 @@ def load_and_filter(path: str) -> pd.DataFrame:
 
 
 def split_off_latest_steps(train_df: pd.DataFrame, share: float = HOLDOUT_STEP_SHARE):
-    """
-    Split a training period into a fit part and a later calibration part by time.
-
-    The calibration part is the latest `share` of the period's steps, so the
-    isotonic calibrator and the decision threshold are fitted on the rows
-    closest in time to the ones the model will score, as src/tune.py already
-    does for early stopping. A random slice would interleave calibration rows
-    with fit rows and inherit the early period's much lower fraud prevalence.
-
-    Returns (fit_df, calibration_df). Raises ValueError if the calibration part
-    holds no fraud, because a threshold cannot be chosen from it.
-    """
+    """Split a training period into an earlier part to learn from and its last fifth to calibrate on."""
     first = int(train_df["step"].min())
     last = int(train_df["step"].max())
     cut = last - int((last - first + 1) * share)
@@ -80,18 +51,8 @@ def split_off_latest_steps(train_df: pd.DataFrame, share: float = HOLDOUT_STEP_S
 
 
 def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
-    """
-    Add the four engineered features the model is built on.
-
-    dashboard/data/feature_importance.json, written by src/explain.py, gives
-    each feature's share of mean |SHAP| attribution for the shipped model.
-
-    Accounting identity for a clean transaction:
-        newbalanceOrig  = oldbalanceOrg  - amount
-        newbalanceDest  = oldbalanceDest + amount
-
-    Any deviation flags a potential fraud.
-    """
+    """Add four inputs. When money moves correctly, the sender's balance falls by the amount and the
+    recipient's rises by it, so both discrepancies are 0."""
     df = df.copy()
 
     df["orig_balance_discrepancy"] = (
@@ -109,27 +70,8 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def pick_best_threshold(y_true: np.ndarray, predicted_probs: np.ndarray) -> float:
-    """
-    Try every possible cutoff and keep the one with the lowest total cost.
-
-    A low threshold catches more fraud but raises more false alarms; a high
-    threshold does the opposite. This picks the balance point using the
-    1,000 (missed fraud) vs 10 (false alarm) cost units above. Used by both
-    train.py (to pick the threshold the shipped model ships with) and
-    validate.py (to pick each walk-forward fold's own threshold), because a
-    threshold tuned for one set of hyperparameters/features isn't
-    automatically right for another, so this always gets recomputed rather
-    than hardcoded.
-
-    Both callers must hand this the calibration split's labels, never the test
-    split's. Choosing the cutoff on the same rows the metrics are reported on
-    makes those metrics oracle-thresholded rather than out-of-sample.
-
-    On a cost tie this returns the highest of the tied thresholds: the
-    candidates are ascending and a later candidate replaces the incumbent when
-    its cost is equal or lower. At equal cost the higher threshold is the better
-    operational choice, since it raises fewer alerts for the same money.
-    """
+    """Try every cut-off and keep the cheapest. On a tie, keep the highest, which stops fewer people.
+    Give this the calibration rows, never the test rows."""
     candidate_thresholds = np.unique(np.concatenate([predicted_probs, [0.0, 1.0]]))
     best_threshold = 0.5
     lowest_cost = np.inf

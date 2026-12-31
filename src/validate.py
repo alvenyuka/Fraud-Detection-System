@@ -1,34 +1,9 @@
-"""
-validate.py: Step 3 of the model build-up, walk-forward validation.
+"""Retrain and test the model on four later periods in a row, to see whether it holds up over time.
 
-The first version of this project only ever tested the model on one
-train/test split (train on steps 1-490, test on 491-743). That tells us the
-model worked once, on one slice of time. It doesn't tell us whether that
-was a lucky split or a model that actually holds up.
+Each period calibrates and picks its cut-off on the last fifth of its own training hours.
+Writes the small files the dashboard reads in dashboard/data/.
 
-This script repeats the same train -> calibrate -> test recipe from
-train.py four times, each time moving the split point further forward in
-time ("walk-forward"). If the scores stay similar across all four folds, that's
-real evidence the model is stable over time, not a one-off result.
-
-    Fold 1: train on steps  1-350, test on 351-450
-    Fold 2: train on steps  1-450, test on 451-550
-    Fold 3: train on steps  1-550, test on 551-650
-    Fold 4: train on steps  1-650, test on 651-743
-
-Tuning windows end by step 350 (src/config.py), so no fold overlaps them.
-Each fold calibrates and picks its threshold on the latest fifth of its own
-training steps, never on its test rows. The spread of those thresholds across
-folds is written to metrics_summary.json as threshold min, max and coefficient
-of variation.
-
-It also saves the small chart-ready files the dashboard reads:
-dashboard/data/walk_forward_results.csv, pr_curve.csv, calibration_curve.csv,
-confusion_matrix.json, metrics_summary.json.
-
-Usage
------
-    python src/validate.py --data PS_20174392719_1491204439457_log.csv
+    python src/validate.py --data data/PS_20174392719_1491204439457_log.csv
 """
 
 import argparse
@@ -75,11 +50,7 @@ DASHBOARD_DATA_DIR = Path(__file__).parent.parent / "dashboard" / "data"
 
 
 def drop_chart_only_keys(fold_result: dict) -> dict:
-    """Copy a fold's result without the keys that start with "_".
-
-    Those keys hold the raw test labels and predictions. They are only needed to
-    draw the charts, so they stay out of the saved table and summary.
-    """
+    """Leave out the raw predictions, whose names start with "_"."""
     table_row = {}
     for key in fold_result:
         if not key.startswith("_"):
@@ -92,9 +63,7 @@ def run_one_fold(df: pd.DataFrame, train_end_step: int, test_end_step: int, xgb_
     train_period = df[df["step"] <= train_end_step]
     test_period = df[(df["step"] > train_end_step) & (df["step"] <= test_end_step)]
 
-    # Same calibration approach as train.py: the latest fifth of the training
-    # steps is held out, so calibration isn't graded on rows the model
-    # already memorised and sits next in time to the test window.
+    # Calibrate on the latest fifth of the training hours, as train.py does
     fit_rows, calibration_rows = split_off_latest_steps(train_period)
 
     X_fit = fit_rows[FEATURE_COLS]
@@ -116,9 +85,7 @@ def run_one_fold(df: pd.DataFrame, train_end_step: int, test_end_step: int, xgb_
     calibrated_model = CalibratedClassifierCV(FrozenEstimator(base_model), method="isotonic")
     calibrated_model.fit(X_calibration, y_calibration)
 
-    # Pick the threshold on the calibration split, exactly as train.py does.
-    # Never pass test labels here: that would make Precision, Recall and F1
-    # oracle-thresholded. tests/test_split_and_monitoring.py guards this.
+    # Choose the cut-off on the calibration rows, never on the test rows (tests/test_pipeline_guards.py)
     calibration_probs = calibrated_model.predict_proba(X_calibration)[:, 1]
     threshold = pick_best_threshold(y_calibration.to_numpy(), calibration_probs)
 
@@ -148,12 +115,7 @@ def run_one_fold(df: pd.DataFrame, train_end_step: int, test_end_step: int, xgb_
 
 
 def validate(data_path: str) -> None:
-    """Walk-forward validation: retrain and score each fold in FOLDS, then summarise.
-
-    Each fold trains on steps up to its train end and scores the next window, as the
-    model would be used in production. Writes the per-fold metrics, their mean and
-    spread, and how far the chosen threshold moves between folds.
-    """
+    """Retrain and score each period, then save the averages and how far the cut-off moves."""
     xgb_params = load_xgb_params()
     df = load_and_filter(data_path)
     df = engineer_features(df)
@@ -235,9 +197,7 @@ def save_dashboard_artifacts(fold_results: list, summary: dict) -> None:
     fold_table = pd.DataFrame(fold_rows)
     fold_table.to_csv(DASHBOARD_DATA_DIR / "walk_forward_results.csv", index=False)
 
-    # Charts (PR curve, calibration curve, confusion matrix) come from the
-    # most recent fold, since it's trained on the most data, the closest
-    # thing we have to "the model as it would ship today".
+    # The charts use the last period, whose model saw the most data
     most_recent_fold = fold_results[-1]
 
     precision_vals, recall_vals, _ = precision_recall_curve(

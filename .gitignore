@@ -96,3 +96,6 @@ logs/
 
 .vercel
 .env*
+
+# Older versions, kept on my machine only
+_archive/

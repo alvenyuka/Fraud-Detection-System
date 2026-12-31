@@ -1,13 +1,4 @@
-"""
-config.py: the time windows every script in src/ agrees on.
-
-These live in their own dependency-free module so the tests can import them
-without optuna, xgboost or the dataset, and so the guard that keeps tuning rows
-away from reporting rows (tests/test_split_and_monitoring.py) checks the same
-numbers the scripts use.
-
-PaySim's steps run from 1 to 743, one step per simulated hour.
-"""
+"""Time windows shared by every script. PaySim runs from hour 1 to hour 743."""
 
 # Train on steps 1 to SPLIT_STEP, report on the holdout after it (steps 491-743).
 SPLIT_STEP = 490
@@ -29,7 +20,5 @@ FOLDS = [
     (650, 743),
 ]
 
-# Share of a training period's steps, taken from its end, that is held out:
-# for early stopping in src/tune.py, and for isotonic calibration and threshold
-# selection in src/train.py and src/validate.py.
+# The last fifth of a training period is kept back: for early stopping, calibration and the cut-off
 HOLDOUT_STEP_SHARE = 0.2

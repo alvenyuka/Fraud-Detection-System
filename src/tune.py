@@ -1,36 +1,9 @@
-"""
-tune.py: Step 2 of the model build-up, hyperparameter tuning.
+"""Choose the XGBoost settings with 40 Optuna trials on hours 1 to 350, before any reported result.
 
-The original model (src/train.py) used one fixed set of XGBoost settings that
-were never actually tested against alternatives. This script tries a range of
-settings and keeps the combination that scores best, so the final model isn't
-just "whatever numbers we guessed the first time."
+Each trial is scored by its average PR-AUC over three windows. Early stopping sets the number of trees,
+and the winning trial's median is saved.
 
-How each combination of settings ("trial") is tested:
-  1. Take only steps 1-350, the span the tuning windows cover. Nothing after
-     step 350 is read here.
-  2. Inside that span, use 3 smaller before/after windows (TUNING_SPLITS in
-     src/config.py). For each window, train on the "before" part and score on
-     the "after" part.
-  3. Average the score (PR-AUC, the right metric for rare-event problems
-     like fraud) across the 3 windows. That average is the trial's score.
-Optuna (a hyperparameter search library) tries 40 combinations by default
-and keeps the one that scored highest.
-
-Each window's model stops early, so the number of trees it was scored with is
-usually well below the cap of 500. The trial records the median of those tree
-counts, and the winning trial's median is what src/train.py ships, so the
-shipped model has the configuration that was actually evaluated.
-
-Every tuning window ends at or before step 350, so no row used to choose the
-hyperparameters is ever used to report a result: the walk-forward folds in
-src/validate.py test on steps 351-743 and train.py tests on 491-743. Within each
-window, early stopping watches an inner validation slice (the last fifth of the
-window's training steps), never the rows the trial is scored on.
-
-Usage
------
-    python src/tune.py --data PS_20174392719_1491204439457_log.csv --trials 40
+    python src/tune.py --data data/PS_20174392719_1491204439457_log.csv --trials 40
 """
 
 import argparse
@@ -62,16 +35,7 @@ BEST_PARAMS_PATH = Path(__file__).parent.parent / "model" / "best_params.json"
 
 
 def suggest_hyperparameters(trial: optuna.Trial) -> dict:
-    """
-    One trial = one guess at a full set of XGBoost settings.
-
-    Grouped by what each setting controls, so it's clear why each one is here:
-      - Tree shape:        max_depth, min_child_weight
-      - Learning behaviour: learning_rate, n_estimators (capped, early stopping decides the real count)
-      - Randomness/overfitting control: subsample, colsample_bytree
-      - Regularisation (penalise overly complex trees): gamma, reg_alpha, reg_lambda
-      - Class imbalance (fraud is rare): scale_pos_weight
-    """
+    """One set of settings to try. Early stopping decides the real number of trees."""
     return {
         "n_estimators": 500,
         "max_depth": trial.suggest_int("max_depth", 4, 9),
@@ -92,11 +56,7 @@ def suggest_hyperparameters(trial: optuna.Trial) -> dict:
 
 
 def score_one_trial(params: dict, df, trial: optuna.Trial | None = None) -> float:
-    """Train + score this parameter set on each of the 3 tuning windows, return the average.
-
-    When a trial is passed, the median early-stopped tree count across the
-    windows is stored on it as the user attribute "n_estimators".
-    """
+    """Average PR-AUC over the three tuning windows. The median number of trees is stored on the trial."""
     window_scores, tree_counts = [], []
     for train_end_step, window_end_step in TUNING_SPLITS:
         train_window = df[df["step"] <= train_end_step]
@@ -127,12 +87,7 @@ def score_one_trial(params: dict, df, trial: optuna.Trial | None = None) -> floa
 
 
 def tune(data_path: str, n_trials: int, out_path: str) -> None:
-    """Search XGBoost settings with Optuna and write the best ones to `out_path`.
-
-    Each trial is scored by mean PR-AUC over the TUNING_SPLITS windows, all of which
-    end by step 350, so no row used to choose settings is used to report a result.
-    The tree count saved is the median early-stopped count of the winning trial.
-    """
+    """Run the search and save the best settings."""
     df = load_and_filter(data_path)
     df = engineer_features(df)
 

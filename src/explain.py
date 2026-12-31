@@ -1,25 +1,6 @@
-"""
-explain.py: Step 7 of the model build-up, richer dashboard diagnostics.
+"""Write the dashboard's files on what drives the score and what each cut-off would cost.
 
-Loads the already-shipped model (no retraining here) and scores the same
-held-out test period train.py evaluates on, then saves three small files the
-dashboard's Model Performance tab reads:
-
-  - feature_importance.json    : mean |SHAP| per feature, as a percentage
-  - probability_distribution.csv : binned histogram of predicted probabilities,
-                                    fraud vs. legitimate (binned, not one row
-                                    per transaction, so the file stays small
-                                    enough to commit like every other
-                                    dashboard/data file)
-  - threshold_cost_curve.csv   : precision/recall/cost at a range of
-                                  candidate decision thresholds, so the
-                                  dashboard's threshold slider has real
-                                  numbers to look up instead of recomputing
-                                  live
-
-Usage
------
-    python src/explain.py --data PS_20174392719_1491204439457_log.csv
+    python src/explain.py --data data/PS_20174392719_1491204439457_log.csv
 """
 
 import argparse
@@ -132,11 +113,7 @@ def save_threshold_cost_curve(probs: np.ndarray, y_true: np.ndarray) -> None:
 
 
 def explain(data_path: str) -> None:
-    """Write the dashboard's explanation files for the shipped model on the holdout.
-
-    SHAP feature importance on a 2,000-row sample, the spread of fraud
-    probabilities, and the cost of every candidate threshold.
-    """
+    """Write the three files the dashboard reads."""
     artifact = joblib.load(MODEL_PATH)
     raw_xgb_model = get_raw_xgboost_model(artifact)
 
@@ -151,8 +128,7 @@ def explain(data_path: str) -> None:
 
     DASHBOARD_DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-    # SHAP on a 2,000-row sample -- consistent with the sample size already
-    # used and documented elsewhere in this project (MODEL_CARD.md).
+    # A sample of 2,000 rows is enough for the averages
     sample = X_test.sample(n=min(2000, len(X_test)), random_state=42)
     save_feature_importance(raw_xgb_model, sample)
 

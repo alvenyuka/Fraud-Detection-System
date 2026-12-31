@@ -1,71 +1,74 @@
-# Mobile-Money Fraud Detection
+# Do you need a model to catch mobile-money fraud?
 
-This project spots fraudulent mobile-money transfers so that a fraud team can act on them quickly. I built it on 6.36 million simulated transactions.
+A thief gets into your mobile-money account and sends everything to a stranger. I trained a model to spot that, using 6.36 million simulated transactions. It caught 2,742 of 2,754 frauds and wrongly stopped 3 honest transfers.
+
+Then I tried two simple checks. They caught **2,752, with no false alarms**.
 
 [![tests](https://github.com/alvenyuka/Fraud-Detection-System/actions/workflows/ci.yml/badge.svg)](https://github.com/alvenyuka/Fraud-Detection-System/actions/workflows/ci.yml)
 
-![Bar chart of fraud money flagged on the test data: the simulator's built-in rule flags 1.1%, the model flags 99.98%](figures/fraud_value_stopped.png)
+![Bar chart of frauds caught out of 2,754. PaySim's own flag caught 10, checking only for the whole balance 2,688, the two checks 2,752 and the trained model 2,742](figures/caught_by_method.png)
 
-**Try it:** [fraud-detection-alven.vercel.app](https://fraud-detection-alven.vercel.app). Type in a transfer and see its fraud score.
+**Try the model:** [fraud-detection-alven.vercel.app](https://fraud-detection-alven.vercel.app). Type in a transfer and see its score.
 
-## The problem
+## The two checks
 
-Imagine someone gets into your mobile-money account and sends your whole balance to a stranger. If the fraud team misses it, you lose the money. If they freeze an honest transfer by mistake, someone who did nothing wrong is locked out of their own cash. I wanted a check that catches as much fraud as possible while bothering very few honest people.
+1. Does the transfer send the whole balance?
+2. Does it send exactly 10 million, the most the simulator allows at once?
 
-## What I found
+I found both patterns in the first 490 hours of the data and tested them on the next 253. The first is the strongest: 97.9% of the earlier frauds emptied the account to the last unit, and not one of 2.6 million honest transfers did.
 
-I trained the model on earlier transactions and tested it on 132,136 later ones it had never seen. Of those, 2,754 were fraud.
+The checks have another advantage. They need only the amount and the balance *before* the transfer, so they could stop it. My model also needs the balances afterwards, when the money has already moved.
 
-**1. How much fraud does it catch?** It caught 2,742 of the 2,754.
+## Why I don't trust the high scores
 
-**2. How many honest customers does it bother?** Only 3 honest transfers were flagged in that test.
+A result this good made me suspicious, so I changed one thing. What if the thief leaves 1% of the money behind?
 
-**3. Is it better than a simple rule?** Yes, but by less than I expected. The rule that comes with the data caught only 10. A rule I found myself, "flag it when the whole balance was sent", caught 2,688 with no false alarms. The model adds 54 more frauds. They are large ones, and without them about 15% of the stolen money would go unflagged.
+![Bar chart. When the thief takes everything, all three methods catch 99.9%. When the thief leaves 1% behind, the two checks catch none, the model 16%, and a wider check for 95% of the balance or more 99.9%](figures/one_percent_left.png)
 
-**4. Does it stay good over time?** Not fully. I also split the data into four periods. For each one, I retrained on everything before it and tested again. In the last, only 88.1% of the flagged transfers were really fraud. The cut-off for raising a flag would need regular review.
+The two checks caught nothing, and the model caught 16%. Both had learned one habit of the simulated thieves, not fraud in general.
 
-**Please read these results with care.** The data comes from a simulator called PaySim, and its fraud follows a few fixed patterns. I would not expect scores this high at a real mobile-money company.
+A wider check, "sends 95% or more of the balance", still caught 99.9%. But it also stopped 577 honest transfers, or 4 to 5 in every 1,000.
 
-## How I built it
+**What I would do with this:** start with the wider check, and ask the customer to confirm with their PIN again instead of freezing the money. I would train a model once there was real data with customer history.
 
-1. I inspected the data. Nothing was missing or repeated, but many accounts showed a balance of zero both before and after money moved, which cannot be right. A few frauds had an amount of zero.
-2. I cleaned it. In the notebook I marked those zeros as "not recorded", kept every row and tested whether it changed the result. It hardly did. The final model uses the balances as they came.
-3. I explored it. Fraud only happened in transfers and cash-outs, so I kept those two. In 97.82% of frauds, the sender's entire balance was taken.
-4. I turned the clues into five numbers, such as "what share of the balance was sent?"
-5. I trained an XGBoost model, which combines many small decision trees, on the past and tested it on the future.
-6. I set the cut-off for a flag by cost, assuming a missed fraud is 100 times worse than checking an honest transfer.
+## How I got there
 
-The [notebook](https://nbviewer.org/github/alvenyuka/Fraud-Detection-System/blob/main/Fraud_Detection_System.ipynb) goes through the analysis with every chart and output.
+1. **Inspected the data.** Nothing was missing or repeated, but the balances often made no sense. Nine in ten honest transfers sent more than the sender had.
+2. **Cleaned it.** Fraud only happens in transfers and cash-outs, so I kept those two types: 2,770,409 rows. I marked the strange balances and kept the rows, because dropping them would have removed most honest transfers.
+3. **Set the later hours aside** before looking for patterns.
+4. **Built the checks, then the model.** The model is XGBoost, which combines many small decision trees.
+5. **Tested both** on 132,136 later transfers, and again with the thief's habit changed.
 
-![Bar charts of transactions by type: transfers are fewer than payments and cash-outs but move the most money](figures/transactions_by_type.png)
+The [notebook](https://nbviewer.org/github/alvenyuka/Fraud-Detection-System/blob/main/Fraud_Detection_System.ipynb) shows every step.
 
 ## Choices I made
 
-- **I count frauds caught rather than accuracy.** Only 0.13% of transactions are fraud, so a model that never flags anything would look almost perfect.
-- **The test uses later transactions instead of a random sample.** Fraud changes over time, so the fair test is the future.
-- **The model compares balances and does not use them directly.** My first one learned that "balance is now zero" means fraud, and it flagged an innocent account holding 12 units. The change helped but did not fully fix it.
+- **I count frauds caught and honest people stopped, not accuracy.** Only 0.13% of transactions are fraud, so a model that never flags anything would be 99.87% accurate.
+- **I tested on later hours instead of a random sample.** A fraud team can only learn from the past.
+- **I say the checks win, rather than hiding them behind the model.** They catch more frauds here and are easier to explain.
 
 ## Limits
 
-- It checks a transfer after it goes through, so it cannot block one. With a cash-out, the money has already left.
-- It only recognises accounts that were emptied. In my tests, a transfer of 99% of the balance scored 0%, so a thief who leaves a little behind gets past it.
-- An honest customer who sends their full balance can still be flagged.
+- The data comes from a simulator called PaySim. I would not expect scores like these at a real company.
+- No honest customer in the data empties an account. In real life people do, so the first check would raise false alarms.
+- The 1% test is my own change to the data. It shows a weakness, not how real thieves behave.
+- The model caught slightly more of the money, 99.98% against 99.82%, because the checks missed one large fraud.
+- Ten of the frauds the checks caught had an amount of zero, which looks like a fault in the simulator.
 
 <a name="reproduce"></a>
 
-## How to run it
+## Run it yourself
 
 You need Python 3.12 or later, and the [PaySim file from Kaggle](https://www.kaggle.com/datasets/ealaxi/paysim1) saved in `data/`.
 
 ```bash
 pip install -r requirements.txt
 make test       # runs the tests, no data needed
-make train      # trains the model and prints the results
+make checks     # compares the two checks with the model
+make train      # trains the model again
 ```
 
-## Where things are
-
-Start with `Fraud_Detection_System.ipynb`. The final model's code is in `src/`, and the web page is in `api/` and `demo/`. For the full method, all the metrics and the mistakes I fixed, see the [technical notes](docs/TECHNICAL_NOTES.md).
+Start with `Fraud_Detection_System.ipynb`. The checks are in `src/simple_rule.py` and the model is in `src/train.py`. Every score, and the mistakes I fixed along the way, are in the [technical notes](docs/TECHNICAL_NOTES.md).
 
 ## License
 

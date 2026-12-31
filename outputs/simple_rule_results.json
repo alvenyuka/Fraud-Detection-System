@@ -1,0 +1,125 @@
+{
+  "earlier_hours": {
+    "frauds": 5459,
+    "honest": 2632814,
+    "largest_fraud": 10000000.0,
+    "frauds_at_the_maximum": 161,
+    "two_checks_caught": 5427,
+    "two_checks_false_alarms": 0
+  },
+  "later_hours": {
+    "transfers": 132136,
+    "honest": 129382,
+    "zero_amount_frauds": 10,
+    "methods": {
+      "PaySim's own flag": {
+        "frauds_caught": 10,
+        "frauds_missed": 2744,
+        "fraud_value_stopped": 46474810.66,
+        "fraud_value_missed": 4144337639.0000005,
+        "share_of_fraud_value_stopped": 0.011089689939183626,
+        "honest_transactions_frozen": 0,
+        "honest_value_frozen": 0.0
+      },
+      "Whole balance only": {
+        "frauds_caught": 2688,
+        "frauds_missed": 66,
+        "fraud_value_stopped": 3543097149.53,
+        "fraud_value_missed": 647715300.1300001,
+        "share_of_fraud_value_stopped": 0.8454439782475712,
+        "honest_transactions_frozen": 0,
+        "honest_value_frozen": 0.0
+      },
+      "Two checks": {
+        "frauds_caught": 2752,
+        "frauds_missed": 2,
+        "fraud_value_stopped": 4183097149.53,
+        "fraud_value_missed": 7715300.130000114,
+        "share_of_fraud_value_stopped": 0.9981589965614839,
+        "honest_transactions_frozen": 0,
+        "honest_value_frozen": 0.0
+      },
+      "Trained model": {
+        "frauds_caught": 2742,
+        "frauds_missed": 12,
+        "fraud_value_stopped": 4190059530.36,
+        "fraud_value_missed": 752919.3000001907,
+        "share_of_fraud_value_stopped": 0.9998203404926743,
+        "honest_transactions_frozen": 3,
+        "honest_value_frozen": 310876.08
+      },
+      "Wider check": {
+        "frauds_caught": 2752,
+        "frauds_missed": 2,
+        "fraud_value_stopped": 4183097149.53,
+        "fraud_value_missed": 7715300.130000114,
+        "share_of_fraud_value_stopped": 0.9981589965614839,
+        "honest_transactions_frozen": 577,
+        "honest_value_frozen": 79200539.53
+      }
+    }
+  },
+  "two_checks_by_period": [
+    {
+      "hours": "351-450",
+      "frauds": 1156,
+      "caught": 1155,
+      "false_alarms": 0
+    },
+    {
+      "hours": "451-550",
+      "frauds": 1008,
+      "caught": 1008,
+      "false_alarms": 0
+    },
+    {
+      "hours": "551-650",
+      "frauds": 1126,
+      "caught": 1125,
+      "false_alarms": 0
+    },
+    {
+      "hours": "651-743",
+      "frauds": 1022,
+      "caught": 1021,
+      "false_alarms": 0
+    }
+  ],
+  "thief_leaves_some": [
+    {
+      "share_left": 0,
+      "frauds": 2744,
+      "Two checks": 2742,
+      "Trained model": 2743,
+      "Wider check": 2742
+    },
+    {
+      "share_left": 0.001,
+      "frauds": 2744,
+      "Two checks": 0,
+      "Trained model": 2743,
+      "Wider check": 2742
+    },
+    {
+      "share_left": 0.01,
+      "frauds": 2744,
+      "Two checks": 0,
+      "Trained model": 451,
+      "Wider check": 2742
+    },
+    {
+      "share_left": 0.05,
+      "frauds": 2744,
+      "Two checks": 0,
+      "Trained model": 438,
+      "Wider check": 2742
+    },
+    {
+      "share_left": 0.1,
+      "frauds": 2744,
+      "Two checks": 0,
+      "Trained model": 421,
+      "Wider check": 0
+    }
+  ]
+}
