@@ -47,12 +47,12 @@ def test_readme(results, methods):
         f"caught {model['frauds_caught']:,} of {frauds:,} frauds and wrongly flagged {model['honest_transactions_frozen']} honest",
         f"They did just as well: **{checks['frauds_caught']:,} caught, with no false alarms**",
         f"The {checks['frauds_caught'] - model['frauds_caught']} extra were transfers of zero",
-        f"the model caught {one['Trained model'] / one['frauds']:.0%}",
+        f"the model caught {one['Trained model'] / one['frauds']:.0%}, or {one['Trained model, gaps rounded'] / one['frauds']:.0%} once",
         f"the model {one['Trained model'] / one['frauds']:.0%} and the wider check {one['Wider check'] / one['frauds']:.1%}",
         f"the model catches {ten['Trained model'] / ten['frauds']:.0%}",
         f"stopped {wider['honest_transactions_frozen']} honest transfers",
         f"it raised {methods['Model on before-transfer numbers']['honest_transactions_frozen']} false alarms",
-        f"it wrongly flags {methods['Trained model, rounded to cents']['honest_transactions_frozen']}",
+        f"it wrongly flags {methods['Trained model, gaps rounded']['honest_transactions_frozen']}",
         f"on {results['later_hours']['transfers']:,} later transfers",
         f"{model['share_of_fraud_value_stopped']:.2%} against {checks['share_of_fraud_value_stopped']:.2%}",
     ])
@@ -65,7 +65,7 @@ def test_notes_compare_methods(results, methods):
                        f"{row['honest_transactions_frozen']} | {row['share_of_fraud_value_stopped']:.2%} |")
     for row in results["thief_leaves_some"]:
         phrases.append(f"| {row['share_left'] * 100:g}% | {row['Two checks']:,} | {row['Trained model']:,} | "
-                       f"{row['Model on before-transfer numbers']:,} | {row['Wider check']:,} |")
+                       f"{row['Trained model, gaps rounded']:,} | {row['Model on before-transfer numbers']:,} | {row['Wider check']:,} |")
     earlier, later = results["earlier_hours"], results["later_hours"]
     assert earlier["two_checks_false_alarms"] == 0
     phrases.append(f"catch {earlier['two_checks_caught']:,} of {earlier['frauds']:,} frauds")

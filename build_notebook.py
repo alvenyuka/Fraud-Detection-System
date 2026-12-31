@@ -200,7 +200,7 @@ outcomes = pd.DataFrame(simple_rule.compare(later, trained, before_model)).T
 table = outcomes[["frauds_caught", "frauds_caught_that_moved_money", "honest_transactions_frozen"]].astype(int)
 table["fraud value caught, %"] = outcomes["share_of_fraud_value_stopped"] * 100
 table.columns = ["Frauds caught", "Of those, moved money", "False alarms", "Fraud value caught, %"]
-table.drop(index=["Wider check", "Trained model, rounded to cents"])
+table.drop(index=["Wider check", "Trained model, gaps rounded"])
 """)
 md("""
 **It is a tie.** On frauds that moved money, both catch 2,742 of 2,744. The model wrongly flags 3 honest transfers and the checks none. The
@@ -263,8 +263,8 @@ ax.legend(["Takes everything", "Leaves 1% behind", "Leaves 10% behind"], frameon
 plt.show()
 """)
 md("""
-**A thief who leaves 1% behind gets past both checks every time, and past the model five times in six.** The model on "before" numbers does
-better, but still loses more than half. The near-perfect scores in section 6 depend mostly on one habit of the simulated thieves.
+**A thief who leaves 1% behind gets past both checks every time, and past the model 19 times in 20.** Part of that is the rounding
+fault: with the gaps rounded, the model catches 446. The model on "before" numbers does better, but still loses more than half. The near-perfect scores in section 6 depend mostly on one habit of the simulated thieves.
 
 ## 8. A wider check, and what it costs
 

@@ -5,7 +5,7 @@ The model behind the [live demo](https://fraud-detection-alven.vercel.app). It s
 ## Before you use it
 
 - **Two simple checks do as well on this data.** See the [README](README.md).
-- **It reacts to rounding errors smaller than a cent.** With balances rounded to the cent, it wrongly flags 94 honest transfers, not 3.
+- **It reacts to calculation errors far smaller than a cent.** With those removed, it wrongly flags 94 honest transfers, not 3.
 - **Do not use it on real transfers.** It was trained on simulated data only.
 - **It cannot block a transfer.** Two of its inputs need the balances afterwards.
 - **It mostly recognises emptied accounts.** An honest person who sends everything can be flagged, and a thief who leaves 1% behind usually is not.

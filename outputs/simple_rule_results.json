@@ -55,7 +55,7 @@
         "honest_value_frozen": 310876.08,
         "frauds_caught_that_moved_money": 2742
       },
-      "Trained model, rounded to cents": {
+      "Trained model, gaps rounded": {
         "frauds_caught": 2742,
         "frauds_missed": 12,
         "fraud_value_stopped": 4190059530.36,
@@ -119,6 +119,7 @@
       "frauds": 2744,
       "Two checks": 2742,
       "Trained model": 2742,
+      "Trained model, gaps rounded": 2742,
       "Model on before-transfer numbers": 2743,
       "Wider check": 2742
     },
@@ -126,7 +127,8 @@
       "share_left": 0.001,
       "frauds": 2744,
       "Two checks": 0,
-      "Trained model": 2742,
+      "Trained model": 432,
+      "Trained model, gaps rounded": 2742,
       "Model on before-transfer numbers": 2743,
       "Wider check": 2742
     },
@@ -134,7 +136,8 @@
       "share_left": 0.01,
       "frauds": 2744,
       "Two checks": 0,
-      "Trained model": 446,
+      "Trained model": 149,
+      "Trained model, gaps rounded": 446,
       "Model on before-transfer numbers": 1174,
       "Wider check": 2742
     },
@@ -142,7 +145,8 @@
       "share_left": 0.04,
       "frauds": 2744,
       "Two checks": 0,
-      "Trained model": 434,
+      "Trained model": 145,
+      "Trained model, gaps rounded": 434,
       "Model on before-transfer numbers": 1164,
       "Wider check": 2742
     },
@@ -150,7 +154,8 @@
       "share_left": 0.06,
       "frauds": 2744,
       "Two checks": 0,
-      "Trained model": 429,
+      "Trained model": 139,
+      "Trained model, gaps rounded": 429,
       "Model on before-transfer numbers": 1155,
       "Wider check": 0
     },
@@ -158,7 +163,8 @@
       "share_left": 0.1,
       "frauds": 2744,
       "Two checks": 0,
-      "Trained model": 416,
+      "Trained model": 137,
+      "Trained model, gaps rounded": 416,
       "Model on before-transfer numbers": 1134,
       "Wider check": 0
     }

@@ -81,14 +81,16 @@ def train_model(earlier, columns):
 
 
 def leave_some_behind(frauds, share_left):
-    """The same frauds, but each amount is a little smaller. Balances that never changed stay as they are."""
+    """The same frauds, but each amount is a little smaller. Balances that never changed stay as they are.
+
+    Everything is rounded to the cent, as in the PaySim file."""
     changed = frauds.copy()
-    kept_back = changed["amount"] * share_left
-    changed["amount"] = changed["amount"] - kept_back
+    changed["amount"] = (frauds["amount"] * (1 - share_left)).round(2)
+    kept_back = frauds["amount"] - changed["amount"]
     sender_recorded = frauds["newbalanceOrig"] != frauds["oldbalanceOrg"]
-    changed.loc[sender_recorded, "newbalanceOrig"] = (changed["oldbalanceOrg"] - changed["amount"])[sender_recorded]
+    changed.loc[sender_recorded, "newbalanceOrig"] = (changed["oldbalanceOrg"] - changed["amount"]).round(2)[sender_recorded]
     recipient_recorded = changed["newbalanceDest"] != changed["oldbalanceDest"]
-    changed.loc[recipient_recorded, "newbalanceDest"] -= kept_back[recipient_recorded]
+    changed.loc[recipient_recorded, "newbalanceDest"] = (changed["newbalanceDest"] - kept_back).round(2)[recipient_recorded]
     return changed
 
 
@@ -99,7 +101,7 @@ def compare(transfers, saved_model, before_model):
         "Whole balance only": sends_everything(transfers),
         "Two checks": two_checks(transfers),
         "Trained model": model_flags(transfers, saved_model),
-        "Trained model, rounded to cents": model_flags(transfers, saved_model, round_to_cents=True),
+        "Trained model, gaps rounded": model_flags(transfers, saved_model, round_to_cents=True),
         "Model on before-transfer numbers": model_flags(transfers, before_model, BEFORE_COLS),
         "Wider check": wider_check(transfers),
     }
@@ -121,6 +123,7 @@ def thieves_who_leave_some(transfers, saved_model, before_model):
             "frauds": len(changed),
             "Two checks": int(two_checks(changed).sum()),
             "Trained model": int(model_flags(changed, saved_model).sum()),
+            "Trained model, gaps rounded": int(model_flags(changed, saved_model, round_to_cents=True).sum()),
             "Model on before-transfer numbers": int(model_flags(changed, before_model, BEFORE_COLS).sum()),
             "Wider check": int(wider_check(changed).sum()),
         })

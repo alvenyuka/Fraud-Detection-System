@@ -23,9 +23,9 @@ The checks have one advantage. They need only the amount and the balance *before
 
 A result this good made me suspicious, so I changed one thing. What if the thief leaves a little money behind?
 
-![Bar chart. When the thief takes everything, all three methods catch 99.9%. When the thief leaves 1% behind, the two checks catch none, the model 16% and the wider check 99.9%. When the thief leaves 10% behind, the model catches 15% and both kinds of check none](figures/thief_leaves_some.png)
+![Bar chart. When the thief takes everything, all three methods catch 99.9%. When the thief leaves 1% behind, the two checks catch none, the model 5% and the wider check 99.9%. When the thief leaves 10% behind, the model catches 5% and both kinds of check none](figures/thief_leaves_some.png)
 
-With 1% left behind, the two checks caught nothing and the model caught 16%. The high scores came mostly from one habit of the simulated thieves.
+With 1% left behind, the two checks caught nothing and the model caught 5%, or 16% once I corrected a rounding fault (see Limits). The high scores came mostly from one habit of the simulated thieves.
 
 I also tried a wider check: flag a transfer the balance covers, if it sends 95% or more of it. That survives the 1% trick, but it only moves the line. A thief who leaves 10% gets past it every time. It also stopped 577 honest transfers, about 1 in 25 of those the balance covered.
 
@@ -52,7 +52,7 @@ The [notebook](https://nbviewer.org/github/alvenyuka/Fraud-Detection-System/blob
 - The data comes from a simulator called PaySim. I would not expect scores like these at a real company.
 - The checks look better here than they would in real life. Most honest transfers in the data are for more than the sender's balance, which a bank would refuse, and none is for exactly the balance.
 - Leaving money behind is my own change to the data. It shows a weakness, not how thieves behave.
-- The model's 3 false alarms are partly luck. It reacts to rounding errors smaller than a cent, and with balances rounded to the cent it wrongly flags 94.
+- The model's 3 false alarms are partly luck. It reacts to calculation errors far smaller than a cent. With those removed, it wrongly flags 94. The model in the demo still has this fault.
 - I had seen the whole file in earlier versions of this project, so the later hours were not a blind test.
 - The model caught slightly more of the money, 99.98% against 99.82%, because the checks missed one large fraud.
 
