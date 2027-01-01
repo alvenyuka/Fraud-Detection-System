@@ -1,20 +1,4 @@
-"""Tests for src/features.py: the balance-discrepancy features and the
-cost-sensitive threshold.
-
-Two things in this repo carry the result, and both are here:
-
-1. The balance-discrepancy features. The README says they carry most of the
-   predictive signal, and they are derived from an accounting identity rather
-   than learned. An identity either holds or it does not, so it can be asserted
-   exactly rather than approximately.
-
-2. pick_best_threshold. This is where the business decision lives: missed fraud
-   costs 1000, a false alarm costs 10, a ratio of 100 to 1. A model that ranks
-   perfectly and cuts at the wrong threshold still loses money, so the threshold
-   logic deserves tests more than the model does.
-
-All tests run on small hand-built frames. None needs the 470 MB PaySim file.
-"""
+"""Tests for the five inputs and for choosing the cut-off."""
 import numpy as np
 import pandas as pd
 import pytest
@@ -36,14 +20,8 @@ def _frame(rows):
     )
 
 
-# --------------------------------------------------------------------------
-# Balance discrepancy: the accounting identity
-# --------------------------------------------------------------------------
-
 def test_clean_transaction_has_zero_discrepancy():
-    """newbalanceOrig = oldbalanceOrg - amount, and the destination mirrors it.
-    A transaction that obeys both sides of the identity must score zero on both
-    discrepancy features, or the signal is measuring something else."""
+    """newbalanceOrig = oldbalanceOrg - amount, and the destination mirrors it."""
     df = _frame([[100.0, 500.0, 400.0, 1000.0, 1100.0]])
     out = engineer_features(df)
     assert out["orig_balance_discrepancy"].iloc[0] == pytest.approx(0.0)
@@ -92,17 +70,7 @@ def test_engineer_features_is_not_destructive():
 
 
 def test_the_five_model_features_are_all_listed():
-    """Pin FEATURE_COLS membership by name.
-
-    The test below iterates FEATURE_COLS to check each one is produced, which
-    means deleting an entry deletes its own check: the suite stays green while
-    the model quietly trains on fewer features. This names them instead.
-
-    The set is deliberately small. The raw balance columns were removed because
-    the model was using "balance hits zero" as a shortcut, which also fires on a
-    perfectly ordinary account closure, so only `amount` and the four derived
-    discrepancy and ratio features remain.
-    """
+    """Pin FEATURE_COLS membership by name."""
     assert set(FEATURE_COLS) == {
         "amount",
         "orig_balance_discrepancy",
@@ -113,9 +81,7 @@ def test_the_five_model_features_are_all_listed():
 
 
 def test_raw_balance_columns_are_not_model_features():
-    """The shortcut that the feature set exists to prevent. If a raw balance
-    column reappears in FEATURE_COLS, the model can learn "drained to zero"
-    again instead of whether the accounting identity broke."""
+    """The shortcut that the feature set exists to prevent."""
     raw = {"oldbalanceOrg", "newbalanceOrig", "oldbalanceDest", "newbalanceDest"}
     assert raw.isdisjoint(set(FEATURE_COLS))
 
@@ -135,10 +101,6 @@ def test_active_types_exclude_types_with_no_fraud():
     assert set(ACTIVE_TYPES) == {"TRANSFER", "CASH_OUT"}
 
 
-# --------------------------------------------------------------------------
-# Cost-sensitive threshold: where the business decision lives
-# --------------------------------------------------------------------------
-
 def test_cost_asymmetry_is_one_hundred_to_one():
     """If these constants change, every threshold in the repo changes with them,
     so the ratio is pinned deliberately."""
@@ -153,16 +115,7 @@ def _total_cost(y_true, probs, threshold):
 
 
 def test_chosen_threshold_is_cost_optimal():
-    """The property that actually matters: no other cutoff can beat the one
-    returned.
-
-    The sweep below is a dense grid built here, deliberately not
-    `np.unique(np.concatenate([probs, [0.0, 1.0]]))`, which is the exact
-    candidate set the implementation itself builds. Reusing that set would
-    inherit the search space from the code under test, so a wrong candidate set
-    would pass. An independent grid catches that as well as an inverted
-    comparison.
-    """
+    """The property that actually matters."""
     rng = np.random.default_rng(42)
     n = 600
     y = rng.binomial(1, 0.05, size=n)
@@ -175,9 +128,7 @@ def test_chosen_threshold_is_cost_optimal():
 
 
 def test_threshold_is_low_because_misses_are_expensive():
-    """With missed fraud 100x costlier than a false alarm, the optimiser should
-    land well below 0.5. A threshold near 0.5 means the cost weighting is not
-    reaching the decision."""
+    """With missed fraud 100x costlier than a false alarm, the optimiser should land well below 0.5."""
     rng = np.random.default_rng(7)
     n = 800
     y = rng.binomial(1, 0.03, size=n)

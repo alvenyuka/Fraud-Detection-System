@@ -10,13 +10,10 @@ numpy==2.4.6
 pandas==3.0.3
 scipy==1.17.1
 matplotlib==3.9.2
-seaborn==0.13.2
 
 # Machine learning
 scikit-learn==1.8.0     # src/train.py uses sklearn.frozen.FrozenEstimator (1.6 or later)
 xgboost==3.3.0
-lightgbm==4.6.0         # notebook comparison only
-imbalanced-learn==0.14.2  # notebook SMOTE ablation only
 joblib==1.5.3           # model serialisation in src/train.py and src/predict.py
 
 # Explainability
@@ -25,10 +22,8 @@ shap==0.51.0
 # Hyperparameter tuning
 optuna==4.9.0
 
-# Interactive plotting (dashboard)
-plotly==6.9.0
-
 # Notebook execution (`make notebook` additionally needs jupyterlab, any recent version)
+nbformat==5.10.4
 nbconvert==7.17.1
 ipykernel==7.2.0
 

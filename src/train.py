@@ -1,23 +1,6 @@
-"""
-train.py: Step 1 of the model build-up, the baseline model.
+"""Train the model on hours 1 to 490, test it once on the hours after, and save it.
 
-This is where the project starts: load PaySim data, engineer the
-balance-discrepancy features, train an XGBoost classifier, and calibrate its
-probabilities so a "0.9" score really does mean roughly a 90% chance of fraud.
-
-The rest of the build-up lives in separate scripts, each answering a
-question this baseline leaves open:
-  - src/tune.py     : tests the hyperparameters against alternatives.
-  - src/validate.py : checks the result survives more than one split.
-  - src/monitoring.py : flags when the inputs drift away from training.
-  - dashboard/app.py  : puts the model in front of a non-Python user.
-
-Usage
------
-    python src/train.py --data PS_20174392719_1491204439457_log.csv
-
-    # or with explicit output path:
-    python src/train.py --data data/paysim.csv --model-out model/xgb_fraud_model.pkl
+    python src/train.py --data data/PS_20174392719_1491204439457_log.csv
 """
 
 import argparse
@@ -67,7 +50,7 @@ BEST_PARAMS_PATH = Path(__file__).parent.parent / "model" / "best_params.json"
 
 
 def time_based_split(df: pd.DataFrame, split_step: int = SPLIT_STEP):
-    """Split on transaction step to prevent future-state leakage."""
+    """Earlier hours for training, later hours for testing."""
     train = df[df["step"] <= split_step]
     test = df[df["step"] > split_step]
     log.info(
@@ -77,10 +60,6 @@ def time_based_split(df: pd.DataFrame, split_step: int = SPLIT_STEP):
     )
     return train, test
 
-
-# ---------------------------------------------------------------------------
-# Model training
-# ---------------------------------------------------------------------------
 
 DEFAULT_XGB_PARAMS = {
     "n_estimators": 500,
@@ -119,23 +98,14 @@ def library_versions() -> dict:
 
 
 def train(data_path: str, model_out: str) -> None:
-    """Train, calibrate and save the shipped model, and print its holdout metrics.
-
-    Steps: load PaySim and keep TRANSFER and CASH_OUT, add the engineered features,
-    split at SPLIT_STEP, fit XGBoost on the earlier part of the training period,
-    calibrate it with isotonic regression on the latest part, choose the
-    cost-minimising threshold on that calibration part, then score the holdout once.
-    The model, threshold and metrics are saved to `model_out`.
-    """
+    """Train, calibrate and save the model, then score the later hours once."""
     xgb_params = load_xgb_params()
     df = load_and_filter(data_path)
     df = engineer_features(df)
 
     train_df, test_df = time_based_split(df)
 
-    # Hold out the latest fifth of the training steps for calibration, so
-    # isotonic regression isn't fit on rows XGBoost has already memorised and
-    # the calibration rows sit next in time to the rows being scored.
+    # Calibrate on the latest fifth of the training hours, which the trees never saw
     fit_df, calib_df = split_off_latest_steps(train_df)
     log.info(
         "Fit on steps %d-%d, calibrate on steps %d-%d",
@@ -154,12 +124,7 @@ def train(data_path: str, model_out: str) -> None:
     calibrated = CalibratedClassifierCV(FrozenEstimator(xgb), method="isotonic")
     calibrated.fit(X_calib, y_calib)
 
-    # Pick the decision threshold from the calibration split, not the test
-    # split -- choosing it on the same rows we report metrics on would let
-    # the threshold overfit to the number we're trying to honestly report.
-    # A threshold tuned for one set of hyperparameters/features isn't
-    # automatically right for another (see MODEL_CARD.md), so this is
-    # recomputed every training run rather than hardcoded.
+    # Choose the cut-off on the calibration rows, never on the test rows
     calib_probs = calibrated.predict_proba(X_calib)[:, 1]
     operating_threshold = pick_best_threshold(y_calib.to_numpy(), calib_probs)
     log.info("Chosen decision threshold (cost-optimal on calibration split): %.4f", operating_threshold)
@@ -203,10 +168,6 @@ def train(data_path: str, model_out: str) -> None:
     joblib.dump(artifact, out_path)
     log.info("Model saved -> %s", out_path)
 
-
-# ---------------------------------------------------------------------------
-# CLI
-# ---------------------------------------------------------------------------
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(

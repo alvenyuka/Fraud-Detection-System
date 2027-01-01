@@ -1,15 +1,5 @@
-"""
-make_figures.py: draw the README charts from the pipeline's own outputs.
+"""Draw figures/threshold_tradeoff.png from the files in dashboard/data.
 
-Reads only dashboard/data/, which src/explain.py and src/validate.py write, so
-the charts always describe the shipped model and need neither the dataset nor
-a training run.
-
-Writes figures/threshold_tradeoff.png: precision and recall on the holdout as
-the decision threshold moves, next to the four walk-forward folds.
-
-Usage
------
     python src/make_figures.py
 """
 from pathlib import Path
@@ -30,7 +20,7 @@ BLUE, RED, GREY = "#2b6cb0", "#c53030", "#718096"
 
 
 def main() -> None:
-    """Redraw the README chart from the files in dashboard/data (no dataset needed)."""
+    """Draw the precision and recall chart from the files in dashboard/data (no dataset needed)."""
     curve = pd.read_csv(DATA / "threshold_cost_curve.csv")
     folds = pd.read_csv(DATA / "walk_forward_results.csv")
     operating = float(joblib.load(MODEL_PATH)["operating_threshold"])

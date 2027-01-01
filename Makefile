@@ -1,23 +1,6 @@
-# Fraud Detection System: task runner
-#
-# Usage:
-#   make install          Install Python dependencies (exact pins)
-#   make install-lock     Install the full locked dependency tree
-#   make test             Run the unit tests (no dataset needed)
-#   make tune             Search hyperparameters (writes model/best_params.json)
-#   make validate         Walk-forward validation (writes dashboard/data artifacts)
-#   make monitor          PSI drift monitoring (writes dashboard/data/psi_timeline.csv)
-#   make explain          Feature importance / probability spread / threshold curve
-#   make scenarios        Regenerate MODEL_CARD's scenario tables (no dataset needed)
-#   make figures          Redraw the README chart from dashboard/data (no dataset needed)
-#   make train            Train model on PaySim data
-#   make predict          Score a single transaction (interactive)
-#   make predict-csv      Score transactions.csv -> scored.csv
-#   make dashboard        Launch the live Streamlit dashboard
-#   make notebook         Launch Jupyter Lab
-#   make clean            Remove __pycache__ and build artefacts
+# Run "make help" for the list of commands
 
-.PHONY: install install-lock test tune validate monitor explain scenarios figures train predict predict-csv dashboard notebook clean help
+.PHONY: install install-lock test checks tune validate monitor explain scenarios figures train predict predict-csv dashboard notebook clean help
 
 DATA     ?= data/PS_20174392719_1491204439457_log.csv
 MODEL    ?= model/xgb_fraud_model.pkl
@@ -35,12 +18,13 @@ install-lock:
 
 # -- Test --------------------------------------------------------------------
 
-# Runs on small synthetic frames only, so it needs neither the 470MB PaySim CSV
-# nor a trained model. This is the same command CI runs.
 test:
 	$(PYTHON) -m pytest
 
 # -- Tune / Validate / Monitor -------------------------------------------------
+
+checks: $(DATA)
+	$(PYTHON) src/simple_rule.py --data $(DATA)
 
 tune: $(DATA)
 	$(PYTHON) src/tune.py --data $(DATA)
@@ -110,12 +94,13 @@ help:
 	@echo ""
 	@echo "  make install          Install dependencies from requirements.txt"
 	@echo "  make install-lock     Install the full locked dependency tree"
-	@echo "  make test             Run unit tests (no dataset or model needed)"
+	@echo "  make test             Run unit tests (no dataset needed)"
+	@echo "  make checks           Compare the two simple checks with the model"
 	@echo "  make tune             Search hyperparameters -> model/best_params.json"
 	@echo "  make validate         Walk-forward validation -> dashboard/data artifacts"
 	@echo "  make monitor          PSI drift monitoring -> dashboard/data/psi_timeline.csv"
 	@echo "  make explain          Feature importance / probability spread / threshold curve"
-	@echo "  make figures          Redraw the README chart from dashboard/data"
+	@echo "  make figures          Redraw the precision and recall chart from dashboard/data"
 	@echo "  make train            Train on PaySim CSV  (set DATA= to override path)"
 	@echo "  make predict          Score one transaction interactively"
 	@echo "  make predict-csv      Score INPUT csv -> OUTPUT csv"

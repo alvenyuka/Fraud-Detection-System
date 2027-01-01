@@ -1,21 +1,4 @@
-"""Parity between api/score.py's pure-Python port and the shipped model.
-
-The live demo does not call scikit-learn or xgboost. It re-implements tree
-traversal and isotonic calibration in stdlib Python against
-model/model_export.json, which makes it the single component in this repo most
-able to break silently: a wrong default-branch rule or an off-by-one in the
-isotonic scan changes scores without raising anything, and the demo would keep
-serving plausible numbers.
-
-Two prose claims used to stand in for this test, one in api/score.py and one in
-src/export_model_json.py, quoting different row counts and different bounds,
-with the evidence living outside the repo. This replaces both with a bound that
-is measured here on every run.
-
-Neither the PaySim CSV nor a training run is needed: both artifacts
-(model/xgb_fraud_model.pkl and model/model_export.json) are committed, and the
-transactions are generated from a fixed seed.
-"""
+"""The demo's plain-Python scorer must give the same scores as the saved model."""
 import os
 from pathlib import Path
 
@@ -51,12 +34,7 @@ MAX_MEAN_DIFF = 1e-8
 
 @pytest.fixture(scope="module")
 def transactions():
-    """A fixed-seed spread of transactions, including the shapes that matter.
-
-    Roughly a third drain the sender to zero and roughly a third leave the
-    recipient's balance untouched, because those are the two cases the model
-    keys on and the two places the port could diverge without anyone noticing.
-    """
+    """A fixed-seed spread of transactions, including the shapes that matter."""
     rng = np.random.default_rng(SEED)
     old_orig = rng.lognormal(9, 1.5, N_ROWS)
     amount = old_orig * rng.random(N_ROWS)
@@ -102,23 +80,13 @@ def test_worst_row_agrees_to_the_measured_bound(differences):
 
 
 def test_typical_row_agrees_far_more_closely(differences):
-    """The worst case is a handful of rows on a split threshold. The bulk of
-    the sample has to agree several orders of magnitude tighter than that, or
-    the port is wrong in a way a max alone would not show."""
+    """The worst case is a handful of rows on a split threshold."""
     assert differences.mean() < MAX_MEAN_DIFF
     assert np.percentile(differences, 99) < MAX_MEAN_DIFF
 
 
 def test_the_edge_cases_the_model_keys_on_agree(transactions):
-    """A full drain, a zero-balance sender and a tiny amount, which are the
-    three shapes the score is most sensitive to.
-
-    These rows can land on an isotonic breakpoint, where the two
-    implementations interpolate the same segment in a different float order.
-    For the model trained on 2026-10-02 the full drain and the zero-balance
-    sender match exactly and the tiny amount differs by about 4.3e-08: noise,
-    not a modelling difference, so the check is a tolerance, not equality.
-    """
+    """A full drain, a zero-balance sender and a tiny amount, which are the three shapes the score is most sensitive to."""
     import sys
 
     sys.path.insert(0, str(REPO_ROOT / "api"))

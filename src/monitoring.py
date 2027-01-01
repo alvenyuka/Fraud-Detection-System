@@ -1,28 +1,9 @@
-"""
-monitoring.py: Step 4 of the model build-up, drift monitoring.
+"""Check whether later data still looks like the training data, using PSI.
 
-A model that scores well today can quietly stop working later if the data
-it sees in production starts looking different from the data it was trained
-on. This is called "drift". This project's own README listed drift
-monitoring as something not yet built. This script builds a simple version
-of it.
+PSI below 0.10 is stable, 0.10 to 0.25 is worth watching, and 0.25 or more needs a closer look.
+There is no live traffic, so PaySim's later hours stand in for it.
 
-There is no real production traffic to monitor, so it is simulated: PaySim
-spans 743 hourly steps, the shipped model trains on steps 1 to 490
-(SPLIT_STEP in src/config.py), and that training window is the reference.
-Every 50-step window is compared with it, so PSI describes drift against what
-the model actually saw. Windows inside the training span are expected to score
-low; the windows after step 490 are the ones that matter.
-
-The tool used to measure drift is PSI (Population Stability Index), a single
-number per feature per time window:
-    PSI < 0.10        -> stable, no action needed
-    0.10 <= PSI < 0.25 -> moderate shift, worth watching
-    PSI >= 0.25        -> significant shift, investigate
-
-Usage
------
-    python src/monitoring.py --data PS_20174392719_1491204439457_log.csv
+    python src/monitoring.py --data data/PS_20174392719_1491204439457_log.csv
 """
 
 import argparse
@@ -47,9 +28,7 @@ log = logging.getLogger(__name__)
 WINDOW_SIZE_STEPS = 50  # roughly 2 days of PaySim time per window
 N_BINS = 10
 
-# The four engineered features carry most of the model's mean |SHAP|
-# attribution (dashboard/data/feature_importance.json), so drift here matters
-# most.
+# The four inputs worked out from the balances
 MONITORED_FEATURES = [
     "orig_balance_discrepancy",
     "dest_balance_discrepancy",
@@ -61,19 +40,8 @@ DASHBOARD_DATA_DIR = Path(__file__).parent.parent / "dashboard" / "data"
 
 
 def calculate_psi(reference_values: np.ndarray, current_values: np.ndarray, n_bins: int = N_BINS) -> float:
-    """
-    Compare two samples of the same feature and return one drift number.
-
-    Steps:
-      1. Cut the reference sample into `n_bins` equal-sized groups (deciles by default).
-      2. Count what fraction of the reference sample falls in each group. This is the
-         "expected" shape of the distribution.
-      3. Count what fraction of the current sample falls in the *same* groups, the
-         "actual" shape now.
-      4. PSI adds up how far "actual" has drifted from "expected", bin by bin.
-    A result near 0 means the two samples look the same; a large result means the
-    feature's distribution has shifted.
-    """
+    """Compare two samples of one input. Cut the reference into ten equal groups, then add up how far the
+    current sample's share of each group has moved. 0 means no change."""
     bin_edges = np.unique(np.quantile(reference_values, np.linspace(0, 1, n_bins + 1)))
     if len(bin_edges) < 3:
         return 0.0  # feature barely varies, nothing meaningful to compare
@@ -95,7 +63,7 @@ def calculate_psi(reference_values: np.ndarray, current_values: np.ndarray, n_bi
 
 
 def verdict(psi: float) -> str:
-    """Conventional reading of a PSI value: stable below 0.1, significant shift from 0.25."""
+    """Common rule-of-thumb reading of a PSI value: stable below 0.1, significant shift from 0.25."""
     if psi >= 0.25:
         return "significant shift"
     if psi >= 0.1:
@@ -111,11 +79,7 @@ def log_worst_psi(psi_table: pd.DataFrame) -> None:
 
 
 def monitor(data_path: str) -> None:
-    """Drift monitoring: PSI of each monitored feature, per time window, against the training window.
-
-    Writes dashboard/data/psi_timeline.csv and logs the worst PSI per feature over
-    the whole span and over the windows after SPLIT_STEP that the model never saw.
-    """
+    """PSI for each input in every 50-hour window, against the training hours."""
     df = load_and_filter(data_path)
     df = engineer_features(df)
 

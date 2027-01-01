@@ -1,39 +1,8 @@
-"""
-business_impact.py: what the shipped model is worth on the holdout, in money and alerts.
+"""Work out how much fraud money the model flags on the later hours, and how many honest transfers it stops.
 
-On the holdout (TRANSFER and CASH_OUT transactions after step 490), compare three ways
-of screening transfers:
+Writes dashboard/data/business_impact.json and figures/fraud_value_stopped.png, which the live page shows.
 
-  no screening       every fraud goes through
-  isFlaggedFraud     PaySim's built-in flag, scored as the column in the data. PaySim
-                     documents it as a rule on transfers above 200,000, but the data does
-                     not follow that rule: the smallest flagged amount is 353,874.22 and
-                     many larger transfers are not flagged (see the notebook).
-  shipped model      the calibrated XGBoost at its cost-optimal threshold
-
-For each: the value of fraud stopped, the value that got through, and the number of
-honest customers whose transaction was frozen. Amounts are PaySim's simulated currency
-units; the value of a fraud is its transaction amount. A second table shows the same
-model at a fixed comparison threshold of 0.5, since the cut-off is a business choice
-(see README).
-
-Break-even cost per freeze: of the two model thresholds, the lower one flags more. The
-extra fraud value it stops, divided by the extra honest customers it freezes, is the
-cost per wrongful freeze at which the two thresholds cost the same. If wrongly freezing
-one honest customer costs more than this many units, the higher threshold is the
-cheaper choice. It is printed and saved as break_even_cost_per_freeze.
-
-Precision at the real fraud rate: the holdout is fraud-heavy (about 2.1% against 0.3% for
-TRANSFER and CASH_OUT over the whole simulation), and precision depends on that mix. The
-model's catch rate and false-alarm rate on the holdout are applied to a million screened
-transactions at the whole-simulation rate (`at_prevalence`), which is the precision an
-operations team would see. Saved as precision_at_real_fraud_rate.
-
-Writes dashboard/data/business_impact.json and figures/fraud_value_stopped.png.
-
-Usage
------
-    python src/business_impact.py --data PS_20174392719_1491204439457_log.csv
+    python src/business_impact.py --data data/PS_20174392719_1491204439457_log.csv
 """
 import argparse
 import json
@@ -84,11 +53,7 @@ def screening_outcome(flagged, is_fraud, amount) -> dict:
 
 
 def fraud_by_type(test_df) -> dict:
-    """Count and value of the test-window fraud, split by transaction type.
-
-    Unlike `screening_outcome`, this does not depend on the model: it is the raw mix of
-    fraud in the holdout, TRANSFER against CASH_OUT, before any screen is applied.
-    """
+    """Count and value of the later frauds, by type of transaction."""
     fraud_rows = test_df[test_df["isFraud"] == 1]
     total_frauds = int(len(fraud_rows))
     total_value = float(fraud_rows["amount"].sum())
@@ -118,13 +83,7 @@ def fraud_by_type(test_df) -> dict:
 
 
 def linked_transfer_cashout_accounts(test_df) -> int:
-    """How many accounts receive a fraud TRANSFER and also send a fraud CASH_OUT.
-
-    This is the one check for whether the data itself shows a transfer-then-cash-out
-    chain (the scenario "freeze a TRANSFER before cash-out" assumes). A fraud TRANSFER's
-    destination account (`nameDest`) matching a fraud CASH_OUT's origin account
-    (`nameOrig`) in the same test window would be such a chain.
-    """
+    """How many accounts receive a fraud transfer and then send a fraud cash-out."""
     fraud_rows = test_df[test_df["isFraud"] == 1]
     transfer_rows = fraud_rows[fraud_rows["type"] == "TRANSFER"]
     cash_out_rows = fraud_rows[fraud_rows["type"] == "CASH_OUT"]
@@ -134,12 +93,7 @@ def linked_transfer_cashout_accounts(test_df) -> int:
 
 
 def at_prevalence(outcome: dict, n_honest: int, prevalence: float, per: int = 1_000_000) -> dict:
-    """Restate one screen's results for `per` transactions at a given fraud rate.
-
-    The catch rate (frauds caught / all frauds) and the false-alarm rate (honest frozen /
-    all honest) do not depend on the fraud mix; precision does. Applying both rates to a
-    population with fraud rate `prevalence` gives the alerts and precision to expect there.
-    """
+    """What the same catch and false-alarm rates would give for a million transfers at another fraud rate."""
     frauds = per * prevalence
     catch_rate = outcome["frauds_caught"] / (outcome["frauds_caught"] + outcome["frauds_missed"])
     false_alarm_rate = outcome["honest_transactions_frozen"] / n_honest
@@ -160,8 +114,7 @@ def at_prevalence(outcome: dict, n_honest: int, prevalence: float, per: int = 1_
 
 
 def break_even(lower: dict, higher: dict) -> dict:
-    """Extra value stopped and extra honest customers frozen by the lower threshold over
-    the higher one, and the cost per freeze at which the two break even."""
+    """What the lower of two cut-offs gains and costs, and the cost per wrongly stopped customer where they match."""
     extra_value = lower["fraud_value_stopped"] - higher["fraud_value_stopped"]
     extra_frozen = lower["honest_transactions_frozen"] - higher["honest_transactions_frozen"]
     # With no extra freezes there is no cost per freeze to work out.

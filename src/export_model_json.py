@@ -1,25 +1,8 @@
-"""
-export_model_json.py: exports the shipped model to a dependency-free JSON
-format for the Vercel-hosted interactive demo.
+"""Save the trained model as plain JSON for the live demo.
 
-xgboost + scikit-learn + scipy together are ~245MB installed, which is at or
-over Vercel's serverless function size limit. Rather than bundle those
-packages, this exports the trained trees (native XGBoost JSON format, full
-float32 precision) and the fitted isotonic calibration breakpoints as plain
-data. The Vercel function re-implements tree traversal and calibration in
-pure Python (stdlib only) -- see api/score.py.
+XGBoost, scikit-learn and scipy are too big for a Vercel function, so api/score.py rebuilds the score
+from this file in plain Python. tests/test_export_parity.py checks that both give the same answer.
 
-Parity with the real model is enforced by tests/test_export_parity.py, which
-scores a fixed-seed sample of 20,000 transactions through both this export
-(via api/score.py's pure-Python path) and the committed pickle, and asserts a
-bound that has actually been measured rather than one quoted from memory. The
-measured worst case for the model trained on 2026-10-02 is about 6.6e-08 in
-absolute probability, on a handful of
-rows that land on a tree split threshold or an isotonic breakpoint; the mean
-disagreement is around 1.4e-10.
-
-Usage
------
     python src/export_model_json.py
 """
 import json

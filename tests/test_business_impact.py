@@ -1,4 +1,4 @@
-"""The arithmetic behind the README's business-impact table."""
+"""Tests for the sums of fraud value caught and missed."""
 import numpy as np
 import pytest
 

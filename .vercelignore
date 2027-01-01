@@ -8,13 +8,11 @@ __pycache__
 data
 model
 figures
-figs
 docs
 tests
 src
 dashboard
 outputs
-notes
 *.ipynb
 *.pkl
 *.md
@@ -32,3 +30,4 @@ build_notebook.py
 requirements.txt
 requirements-lock.txt
 demo/README.md
+_archive

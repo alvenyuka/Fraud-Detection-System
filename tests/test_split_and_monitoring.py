@@ -1,14 +1,4 @@
-"""Tests for the time-based split (src/train.py) and PSI drift (src/monitoring.py).
-
-The split is the most important test in this repository. Fraud data is temporal,
-and a random split lets the model see later transactions from the same accounts
-it is later asked to score. That inflates validation metrics and the inflation
-survives every other check, because nothing downstream can tell a leaked score
-from an earned one. The only place it can be caught is here.
-
-PSI is what tells you the model has gone stale in production, so it needs to be
-zero when nothing moved and to grow monotonically when something does.
-"""
+"""Tests for the time split and the drift score."""
 import numpy as np
 import pandas as pd
 import pytest
@@ -27,10 +17,6 @@ def _stepped_frame(n=400, seed=0):
         }
     )
 
-
-# --------------------------------------------------------------------------
-# Time-based split: the leakage guard
-# --------------------------------------------------------------------------
 
 def test_split_produces_no_temporal_overlap():
     """The property that prevents leakage: every training step must be at or
@@ -59,36 +45,12 @@ def test_split_is_not_random():
 
 
 def test_default_split_step_leaves_both_sides_populated():
-    """SPLIT_STEP is about 66% of the 743-step horizon (steps 1 to 743). If it ever drifts past the end
-    of the data, the test set silently becomes empty and every metric becomes
-    meaningless rather than wrong."""
+    """SPLIT_STEP is about 66% of the 743-step horizon (steps 1 to 743)."""
     assert 0 < SPLIT_STEP < 743
     df = _stepped_frame(n=2000)
     train, test = time_based_split(df)
     assert len(train) > 0 and len(test) > 0
 
-
-def test_a_random_split_would_overlap():
-    """Demonstrates what the guard is guarding against: shuffling the same frame
-    puts later steps into training and earlier ones into test.
-
-    This one exercises no code from src/. It asserts a property of pandas, and
-    it is here as an executable illustration of the failure mode, not as
-    coverage of the guard. `test_split_produces_no_temporal_overlap` above is
-    the test that covers it.
-    """
-    df = _stepped_frame()
-    shuffled = df.sample(frac=1.0, random_state=0)
-    r_train = shuffled.iloc[: len(df) // 2]
-    r_test = shuffled.iloc[len(df) // 2 :]
-    assert r_train["step"].max() > r_test["step"].min(), (
-        "a random split should overlap in time, which is the whole problem"
-    )
-
-
-# --------------------------------------------------------------------------
-# PSI drift
-# --------------------------------------------------------------------------
 
 def test_psi_is_zero_for_identical_samples():
     rng = np.random.default_rng(42)
@@ -107,17 +69,13 @@ def test_psi_grows_with_the_size_of_the_shift():
 
 
 def test_psi_returns_zero_for_a_constant_feature():
-    """A feature that never varies has no distribution to compare. Returning 0
-    rather than raising keeps a single dead column from stopping a monitoring
-    run across every other feature."""
+    """A feature that never varies has no distribution to compare."""
     constant = np.full(1000, 7.0)
     assert calculate_psi(constant, constant.copy()) == 0.0
 
 
 def test_psi_handles_values_outside_the_reference_range():
-    """Bin edges are opened to infinity at both ends, so new extreme values land
-    in the outer bins instead of being dropped. Dropping them would make a
-    genuinely drifting feature look stable."""
+    """Bin edges are opened to infinity at both ends, so new extreme values land in the outer bins instead of being dropped."""
     rng = np.random.default_rng(42)
     ref = rng.normal(size=3000)
     shifted = rng.normal(loc=8.0, size=3000)  # entirely outside the reference

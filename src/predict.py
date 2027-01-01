@@ -1,29 +1,10 @@
-"""
-predict.py: the command-line way to use the model train.py produces.
+"""Score transfers from the command line.
 
-Loads the saved model and scores one or more transactions. This is the
-plain-Python entry point; dashboard/app.py (Step 5 of the build-up) wraps
-this same scoring logic in a web page for people who don't want to use the
-command line.
-
-Usage, score a single transaction (interactive)
--------------------------------------------------
     python src/predict.py --model model/xgb_fraud_model.pkl
+    python src/predict.py --model model/xgb_fraud_model.pkl --input transactions.csv --output scored.csv
 
-Usage, score a CSV of transactions
--------------------------------------
-    python src/predict.py \\
-        --model model/xgb_fraud_model.pkl \\
-        --input transactions.csv \\
-        --output scored.csv
-
-CSV format expected (header required, column order flexible):
-    type, amount, oldbalanceOrg, newbalanceOrig, oldbalanceDest, newbalanceDest
-
-Only TRANSFER and CASH_OUT rows produce a fraud score. Other types are passed
-through with fraud_score=NaN and fraud_flag=0. A file without a `type` column is
-rejected unless --assume-active is given, because the model is undefined on the
-other transaction types.
+The CSV needs: type, amount, oldbalanceOrg, newbalanceOrig, oldbalanceDest, newbalanceDest.
+Types other than TRANSFER and CASH_OUT get no score.
 """
 
 import argparse
@@ -51,9 +32,6 @@ def installed_versions() -> dict:
 
     return {"scikit-learn": sklearn.__version__, "xgboost": xgboost.__version__}
 
-# ---------------------------------------------------------------------------
-# Model loader
-# ---------------------------------------------------------------------------
 
 def version_mismatches(artifact: dict) -> list[str]:
     """Libraries whose installed version differs from the one that wrote the artifact."""
@@ -94,10 +72,6 @@ def load_model(model_path: str, strict: bool = False) -> dict:
         warnings.warn(message, stacklevel=2)
     return artifact
 
-
-# ---------------------------------------------------------------------------
-# Scoring
-# ---------------------------------------------------------------------------
 
 def score_dataframe(df: pd.DataFrame, artifact: dict, assume_active: bool = False) -> pd.DataFrame:
     """
@@ -183,10 +157,6 @@ def score_single(artifact: dict) -> None:
     print(f"  Decision          : {verdict}")
     print("")
 
-
-# ---------------------------------------------------------------------------
-# CLI
-# ---------------------------------------------------------------------------
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(

@@ -1,32 +1,8 @@
-"""
-scenarios.py: the pre-deployment scenario sweeps MODEL_CARD.md quotes.
+"""Score made-up transfers from an account holding 10,000 to one holding 2,000.
 
-Those tables used to be numbers in a document with no script behind them, which
-is the same failure mode README section Results describes catching once before.
-This script regenerates them from the committed model artifact and writes
-dashboard/data/scenario_table.json, so the card quotes a file rather than a
-memory. It needs model/xgb_fraud_model.pkl and nothing else: no dataset, no
-training run.
+The first set empties the account and changes how much of the money arrives. The second changes how much is sent.
+Writes dashboard/data/scenario_table.json. It needs the saved model but not the data.
 
-The construction matters and was not previously stated. Every scenario below is
-a TRANSFER from an account holding 10,000, to a recipient account holding 2,000
-beforehand. The recipient's opening balance is not a detail: the score moves
-with it, so a table that omits it cannot be reproduced. 2,000 is used because
-it is an unremarkable mid-range recipient balance, not because it flatters
-anything.
-
-Two sweeps:
-
-  diversion  the sender is drained to zero, and a varying share of the
-             debited amount is credited to the recipient. This is the sweep
-             that shows the model barely notices whether the money arrived.
-
-  drain      the recipient is credited in full every time, and the share of
-             the sender's balance being moved varies. This is the sweep that
-             shows the step function at exactly 100%.
-
-Usage
------
     python src/scenarios.py
 """
 import json
