@@ -50,12 +50,20 @@ def test_readme(results, methods):
         f"the model caught {one['Trained model'] / one['frauds']:.0%}, or {one['Trained model, gaps rounded'] / one['frauds']:.0%} once",
         f"the model {one['Trained model'] / one['frauds']:.0%} and the wider check {one['Wider check'] / one['frauds']:.1%}",
         f"the model catches {ten['Trained model'] / ten['frauds']:.0%}",
+        f"held up better, at {one['Model on before-transfer numbers'] / one['frauds']:.0%}, but still missed more than half",
         f"stopped {wider['honest_transactions_frozen']} honest transfers",
         f"it raised {methods['Model on before-transfer numbers']['honest_transactions_frozen']} false alarms",
         f"it wrongly flags {methods['Trained model, gaps rounded']['honest_transactions_frozen']}",
         f"on {results['later_hours']['transfers']:,} later transfers",
         f"{model['share_of_fraud_value_stopped']:.2%} against {checks['share_of_fraud_value_stopped']:.2%}",
     ])
+
+
+def test_readme_training_hours():
+    card = (ROOT / "MODEL_CARD.md").read_text(encoding="utf-8")
+    assert "| Training | Hours 1 to 392 |" in card
+    assert "Hours 393 to 490, isotonic calibration. A missed fraud counts 100 times a false alarm" in card
+    assert_says("README.md", ["learned from hours 1 to 392", "Hours 393 to 490 decided", "100 times worse than a false alarm"])
 
 
 def test_notes_compare_methods(results, methods):

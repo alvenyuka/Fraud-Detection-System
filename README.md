@@ -25,7 +25,7 @@ A result this good made me suspicious, so I changed one thing. What if the thief
 
 ![Bar chart. When the thief takes everything, all three methods catch 99.9%. When the thief leaves 1% behind, the two checks catch none, the model 5% and the wider check 99.9%. When the thief leaves 10% behind, the model catches 5% and both kinds of check none](figures/thief_leaves_some.png)
 
-With 1% left behind, the two checks caught nothing and the model caught 5%, or 16% once I corrected a rounding fault (see Limits). The high scores came mostly from one habit of the simulated thieves.
+With 1% left behind, the two checks caught nothing and the model caught 5%, or 16% once I corrected a rounding fault (see Limits). The model trained on the "before" numbers held up better, at 43%, but still missed more than half. The high scores came mostly from one habit of the simulated thieves.
 
 I also tried a wider check: flag a transfer the balance covers, if it sends 95% or more of it. That survives the 1% trick, but it only moves the line. A thief who leaves 10% gets past it every time. It also stopped 577 honest transfers, about 1 in 25 of those the balance covered.
 
@@ -36,8 +36,10 @@ I also tried a wider check: flag a transfer the balance covers, if it sends 95% 
 1. **Inspected the data.** Nothing was missing or repeated, but the balances often made no sense. Nine in ten honest transfers sent more than the sender had.
 2. **Cleaned it.** Fraud only happens in transfers and cash-outs, so I kept those two types: 2,770,409 rows. I marked the strange balances and kept the rows, because dropping them would have removed most honest transfers.
 3. **Split by time.** I looked for patterns in the earlier hours and kept the later ones for the test.
-4. **Built the checks, then the model.** The model is XGBoost, which combines many small decision trees.
-5. **Tested both** on 132,136 later transfers, and again with the thief's habit changed.
+4. **Found the two checks** in the earlier hours, to compare with the model. They come first here because they are simpler, but I had already built the model when I found them.
+5. **Trained the model.** It is XGBoost, which combines many small decision trees. It sees five numbers: the amount, how far each side's balance is from what it should be, the share of the balance sent, and the amount compared with what the recipient had. I left out the raw balances, because the first version learned "the balance is now zero". That helped only partly, since the share of the balance sent says much the same.
+6. **Set the cut-off.** The model learned from hours 1 to 392. Hours 393 to 490 decided how high a score must be to raise a flag, counting a missed fraud as 100 times worse than a false alarm. That number is my assumption.
+7. **Tested both** on 132,136 later transfers, and again with the thief's habit changed.
 
 The [notebook](https://nbviewer.org/github/alvenyuka/Fraud-Detection-System/blob/main/Fraud_Detection_System.ipynb) shows every step.
 
